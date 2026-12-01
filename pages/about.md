@@ -10,7 +10,7 @@ tags: [About, Archive]
 
 **데이터 엔지니어 · [N]년차**
 
-CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 설계·개발하고 운영해 왔습니다. Kafka Connect 플러그인과 오픈소스 패치, Iceberg 적재, Airflow(MWAA) 기반 입수 관리를 직접 만들었습니다. 지금은 Databricks의 데이터 공간·권한 정책을 설계해 Terraform으로 운영합니다. 운영을 마친 시스템도 코드를 다시 읽어 결함과 개선 순서를 문서로 남깁니다.
+CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 설계·개발하고 운영해 왔습니다. Kafka Connect 플러그인과 오픈소스 패치, Iceberg 적재, Airflow(MWAA) 기반 입수 관리를 직접 만들었습니다. 지금은 Databricks의 데이터 공간·권한 정책을 설계해 Terraform으로 운영하고, 외부 이벤트가 지표에 준 영향을 재는 분석 기반을 직접 제안해 개인적으로 만들고 있습니다. 운영을 마친 시스템도 코드를 다시 읽어 결함과 개선 순서를 문서로 남깁니다.
 
 [한 줄 소개: 일하는 방식이나 지향점. 예) "만든 시스템의 한계를 숫자와 코드로 설명할 수 있는 엔지니어를 지향합니다."]
 
@@ -21,6 +21,7 @@ CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 설
 | 분야 | 기술 | 근거 |
 | --- | --- | --- |
 | 데이터 플랫폼·거버넌스 | Databricks · Unity Catalog · Terraform · Terragrunt | [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac) |
+| 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) |
 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Schema Registry(Avro) | [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline) |
 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · Glue Catalog · S3 | [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion) |
 | 워크플로 | Airflow(AWS MWAA) · Glue job | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) |
@@ -32,6 +33,7 @@ CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 설
 ## 대표 사례 {#cases}
 
 - **[Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)** (2026-02 ~ 현재): 정책을 제안해 조직 전체의 동의를 얻고, product 단위 표준 모듈로 구현해 product 8개를 운영.
+- **[글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact)** (2026-10 ~ 현재): 분석 플랫폼을 직접 구상해 개념 문서를 팀에 공유하고, 개인 진행으로 13개국 휴일 달력·휴일 지수 평가 절차·환율 적재를 만들어 분석가와 활용도 확인.
 - **[이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)** (2023-08 ~ 2025-10): CDC 토픽 하나를 적재·API 호출·지연 측정 커넥터가 각자 소비하는 구조와 Kafka Connect 플러그인 개발.
 - **[CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)** (2023-08 ~ 2024-12): Iceberg sink 커넥터를 만들고, 커밋 경합을 짚어 buffer + Spark 배치 구조로 전환.
 - **[MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline)** (2022-10 ~ 2024-09): Glue 스케줄러를 MWAA로 옮겨 설정 기반 DAG으로 입수 관리. 이후 다른 담당자에게 이관.
