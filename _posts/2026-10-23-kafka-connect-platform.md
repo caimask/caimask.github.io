@@ -72,7 +72,7 @@ Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisru
 
 </div>
 
-이미지와 플러그인을 나눈 이유는 바뀌는 속도가 달라서입니다. 직접 만든 커넥터는 자주 고쳐 배포하지만, 런타임과 그 라이브러리는 거의 바뀌지 않습니다. 커넥터 jar를 이미지에 굽게 하면 커넥터 하나를 고칠 때마다 공용 이미지를 다시 빌드하고 모든 환경의 이미지 태그를 바꿔야 합니다. 대신 커넥터 jar를 바꾼 뒤에는 worker를 재시작해야 새 jar가 설치됩니다.
+이미지와 플러그인을 나눈 이유는 바뀌는 속도가 달라서입니다. 직접 만든 커넥터는 자주 고쳐 배포하지만, 런타임과 그 라이브러리는 거의 바뀌지 않습니다. 커넥터 jar를 이미지에 포함하면 커넥터 하나를 고칠 때마다 공용 이미지를 다시 빌드하고 모든 환경의 이미지 태그를 바꿔야 합니다. 대신 커넥터 jar를 바꾼 뒤에는 worker를 재시작해야 새 jar가 설치됩니다.
 
 ## 2. 커넥터 배포 {#deploy}
 
@@ -83,7 +83,7 @@ Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisru
 | 동작 | REST API | 쓰는 때 |
 | --- | --- | --- |
 | deploy | `PUT /connectors/{name}/config` | 설정 반영. 없으면 생성, 있으면 갱신 |
-| pause / resume | `PUT /connectors/{name}/pause`, `/resume` | 하류 점검 중 소비를 멈출 때 |
+| pause / resume | `PUT /connectors/{name}/pause`, `/resume` | 다운스트림 점검 중 소비를 멈출 때 |
 | restartAll / restartFailed | `POST /connectors/{name}/restart` | 전체 task 또는 실패한 task만 재시작 |
 | remove | `DELETE /connectors/{name}` | 커넥터 제거 |
 
@@ -140,7 +140,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 ## 5. 패치 3: Debezium MongoDB 필드 필터 {#debezium-filter}
 
-**배경** MongoDB CDC 이벤트에는 문서 전체가 실려서, 큰 본문 필드가 있는 컬렉션은 메시지가 매우 커졌습니다. 하류 처리에는 그 필드의 값이 아니라 **어떤 필드가 바뀌었는지**만 필요했습니다. Debezium의 `field.exclude.list`로 이 필드를 빼려고 했는데 두 가지가 맞지 않았습니다.
+**배경** MongoDB CDC 이벤트에는 문서 전체가 실려서, 큰 본문 필드가 있는 컬렉션은 메시지가 매우 커졌습니다. 다운스트림 처리에는 그 필드의 값이 아니라 **어떤 필드가 바뀌었는지**만 필요했습니다. Debezium의 `field.exclude.list`로 이 필드를 빼려고 했는데 두 가지가 맞지 않았습니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -167,7 +167,7 @@ updatedFields 처리 (custom.empty.updated.fields = true 일 때)
 
 빌드한 jar는 Confluent Hub에서 받은 같은 버전의 zip에 넣어 다시 압축했습니다. 공개 패키지와 형식이 같으므로 설치 방법을 바꿀 필요가 없습니다.
 
-결과적으로 문서 본문에서는 큰 필드가 빠지고, 그 필드가 바뀌었다는 사실은 `updatedFields`에 이름과 빈 값으로 남습니다. 하류는 기존 방식대로 변경 여부를 판단하면서 메시지 크기는 줄었습니다. 옵션으로 만든 것은 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않기 위해서입니다.
+결과적으로 문서 본문에서는 큰 필드가 빠지고, 그 필드가 바뀌었다는 사실은 `updatedFields`에 이름과 빈 값으로 남습니다. 다운스트림은 기존 방식대로 변경 여부를 판단하면서 메시지 크기는 줄었습니다. 옵션으로 만든 것은 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않기 위해서입니다.
 
 ## 6. 패치를 관리한 방식과 대가 {#patch-cost}
 
@@ -175,7 +175,7 @@ updatedFields 처리 (custom.empty.updated.fields = true 일 때)
 
 | 선택지 | 고른 것 | 이유 |
 | --- | --- | --- |
-| 오픈소스 수정 vs 우회(재시작 스크립트, 하류에서 필드 제거) | 오픈소스 수정 | 우회는 실패 뒤에 수습하거나 이미 커진 메시지를 다루는 방식이라, 원인 지점에서 고치는 편이 단순 |
+| 오픈소스 수정 vs 우회(재시작 스크립트, 다운스트림에서 필드 제거) | 오픈소스 수정 | 우회는 실패 뒤에 수습하거나 이미 커진 메시지를 다루는 방식이라, 원인 지점에서 고치는 편이 단순 |
 | 포크해 새 버전으로 관리 vs 같은 버전으로 덮어쓰기 | 같은 tag에서 최소 수정, 같은 버전 번호로 덮어쓰기 | 공식 이미지의 다른 jar와 호환을 유지하고, 차이를 수정 몇 줄로 한정 |
 | 동작 변경을 기본값으로 vs 옵션으로 | 옵션 | 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않음 |
 

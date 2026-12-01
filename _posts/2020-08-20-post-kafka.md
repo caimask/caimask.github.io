@@ -16,7 +16,7 @@ Kafka를 처음 정리했던 2020년 글을, 이후 CDC 이벤트를 Kafka Conne
 
 1. **Kafka는 메시지 큐라기보다 분산 커밋 로그입니다.** 메시지를 읽어도 지워지지 않고, 보존 기간 동안 offset으로 다시 읽을 수 있습니다. 재처리와 여러 소비자의 독립적인 소비가 이 성질에서 나옵니다.
 2. **순서는 파티션 안에서만 보장됩니다.** 같은 키는 같은 파티션으로 가므로, "무엇의 순서를 지켜야 하는가"가 곧 메시지 키 설계입니다. CDC에서는 키가 테이블의 primary key와 같아야 합니다.
-3. **전달 보장은 offset을 언제 커밋하느냐로 정해집니다.** 처리 후 커밋하면 at-least-once이고, 하류 저장소가 멱등(upsert)이거나 트랜잭션을 지원해야 결과가 정확히 한 번이 됩니다.
+3. **전달 보장은 offset을 언제 커밋하느냐로 정해집니다.** 처리 후 커밋하면 at-least-once이고, 다운스트림 저장소가 멱등(upsert)이거나 트랜잭션을 지원해야 결과가 정확히 한 번이 됩니다.
 4. **ZooKeeper는 더 이상 필요 없습니다.** Kafka 4.0(2025)부터 KRaft만 지원하며, 메타데이터와 컨트롤러 선출을 Kafka가 직접 합니다.
 
 </div>
@@ -112,7 +112,7 @@ consumer는 "어디까지 읽었는가"를 `__consumer_offsets` 토픽에 커밋
 | 보장 | 순서 | 장애가 나면 | 언제 쓰나 |
 | --- | --- | --- | --- |
 | at-most-once | 커밋 → 처리 | 처리 못 한 record가 **유실** | 일부 유실이 괜찮은 지표 |
-| at-least-once | 처리 → 커밋 | 마지막 커밋 이후 record를 **다시 처리** | 대부분의 파이프라인. 하류가 멱등이면 충분 |
+| at-least-once | 처리 → 커밋 | 마지막 커밋 이후 record를 **다시 처리** | 대부분의 파이프라인. 다운스트림이 멱등이면 충분 |
 | exactly-once | 처리 결과와 offset을 **한 트랜잭션으로** | 둘 다 반영되거나 둘 다 안 됨 | Kafka→Kafka 변환(Streams), 트랜잭션을 지원하는 sink |
 
 </div>
@@ -124,7 +124,7 @@ exactly-once는 Kafka 혼자 보장하는 것이 아닙니다. Kafka 트랜잭�
 
 > **offset은 저장소에 반영된 만큼만 커밋합니다**
 >
-> Kafka Connect sink에서는 `preCommit()`이 돌려주는 offset이 커밋됩니다. 하류 저장소의 커밋이 끝나기 전에 offset을 넘기면, 장애가 났을 때 그 구간이 영영 다시 읽히지 않습니다. 타임스탬프가 역전되면 아직 S3에 올리지 않은 record의 offset까지 커밋하던 버퍼 writer의 문제가 이 경우였습니다. ([Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html))
+> Kafka Connect sink에서는 `preCommit()`이 돌려주는 offset이 커밋됩니다. 다운스트림 저장소의 커밋이 끝나기 전에 offset을 넘기면, 장애가 났을 때 그 구간이 영영 다시 읽히지 않습니다. 타임스탬프가 역전되면 아직 S3에 올리지 않은 record의 offset까지 커밋하던 버퍼 writer의 문제가 이 경우였습니다. ([Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html))
 {: .callout .warn}
 
 ## 5. ZooKeeper에서 KRaft로 {#kraft}
@@ -198,7 +198,7 @@ MongoDB CDC 이벤트를 Kafka Connect sink로 Iceberg에 적재하는 커넥터
 
 > **배운 점**
 >
-> Kafka의 처리량은 파티션 수로 늘리지만, 하류 저장소의 커밋은 그만큼 늘리면 안 됩니다. 병렬로 읽고 쓰되, 저장소에 반영하는 주체는 테이블당 하나로 모으는 구조가 필요합니다.
+> Kafka의 처리량은 파티션 수로 늘리지만, 다운스트림 저장소의 커밋은 그만큼 늘리면 안 됩니다. 병렬로 읽고 쓰되, 저장소에 반영하는 주체는 테이블당 하나로 모으는 구조가 필요합니다.
 {: .callout .info}
 
 ## 9. 다시 읽으며 고친 점 {#fixes}

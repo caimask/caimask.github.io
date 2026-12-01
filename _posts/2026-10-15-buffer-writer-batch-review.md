@@ -5,7 +5,7 @@ tags: [Iceberg, Kafka Connect, Spark]
 author: caimask
 ---
 
-Kafka Connect upsert 커넥터의 커밋 경합을 피하려고 제가 설계·개발해 전환한 구조, 즉 이벤트를 10분 단위 Parquet 파일로 S3에 버퍼링하고 Spark 배치로 Iceberg log/mirror 테이블에 적재하는 방식을 직접 돌아본 회고입니다. 전환으로 얻은 결과를 먼저 정리하고, 이후 자기 검토에서 찾은 결함과 각각의 개선 방향을 적었습니다. 「Iceberg 커밋 경합 리뷰」 문서의 후속편입니다.
+Kafka Connect upsert 커넥터의 커밋 경합을 피하려고 제가 설계·개발해 전환한 구조, 즉 이벤트를 10분 단위 Parquet 파일로 S3에 버퍼링하고 Spark 배치로 Iceberg log/mirror 테이블에 적재하는 방식을 직접 돌아본 회고입니다. 전환으로 얻은 결과를 먼저 정리하고, 사후 검토에서 찾은 결함과 각각의 개선 방향을 적었습니다. 「Iceberg 커밋 경합 리뷰」 문서의 후속편입니다.
 
 이 구조는 2024-04 ~ 06에 만들어 전환했고, 2024-12에 적재 시스템 전체와 함께 일몰했습니다. 데이터 레이크는 분석을 목적으로 구성했지만, 분석 요구 사항이 준비되지 않은 상태에서 적재 시스템을 계속 운영할 필요는 없다고 판단했습니다. 이 글은 일몰 후 2026-10에 코드를 다시 읽고 쓴 회고이므로, 아래 개선안은 운영 중인 시스템에 적용할 계획이 아니라 같은 구조를 다시 만들 때 먼저 고칠 항목입니다.
 
@@ -20,11 +20,11 @@ Kafka Connect upsert 커넥터의 커밋 경합을 피하려고 제가 설계·�
 ## 요약 {#tldr}
 
 1. **전환은 목표를 달성했습니다.** 테이블당 커밋 주체가 최대 8개 task에서 배치 job 하나로 줄었고, 커밋은 10분에 테이블당 2~3회로 줄었습니다. equality delete도 없어졌습니다. 앞 문서에서 정리한 "append 먼저, merge는 나중에" 패턴을 그대로 옮긴 구조입니다.
-2. **자기 검토에서 찾은 가장 큰 위험은 두 컴포넌트가 넘겨받는 지점입니다.** 배치는 벽시계 시간이 지나면 윈도우가 끝났다고 보고 처리한 뒤 checkpoint를 넘기도록 만들었습니다. 그런데 버퍼 파일은 "다음 윈도우의 레코드가 도착해야" 완성되고, 지연된 이벤트는 이미 처리된 과거 윈도우 경로에 나중에 쓰입니다. 이렇게 늦게 도착한 파일은 다시 처리되지 않아 Iceberg에서 누락될 수 있습니다.
+2. **사후 검토에서 찾은 가장 큰 위험은 buffer_writer가 쓴 파일을 배치가 가져가는 지점입니다.** 배치는 파일이 다 올라왔는지 확인하지 않고, 현재 시각이 윈도우 끝을 지나면 윈도우가 끝났다고 보고 처리한 뒤 checkpoint를 갱신하도록 만들었습니다. 그런데 버퍼 파일은 "다음 윈도우의 레코드가 도착해야" 완성되고, 지연된 이벤트는 이미 처리된 과거 윈도우 경로에 나중에 쓰입니다. 이렇게 늦게 도착한 파일은 다시 처리되지 않아 Iceberg에서 누락될 수 있습니다.
 3. **정합성 결함 세 가지를 찾았고, 각각의 수정안을 정리했습니다(미적용).**
    - mirror `MERGE`의 원본을 고르는 쿼리가 컬럼별 `max`를 따로 구해서, 변경이 반영되지 않고 빠질 수 있습니다.
    - `__source_ts_ms_ord = ts_ms + ord`는 같은 초 안에서 ord가 1000을 넘으면 순서가 뒤바뀌거나 값이 겹칩니다. Java 커넥터에도 같은 계산을 넣었습니다.
-   - 버퍼 writer는 타임스탬프 역전이 있으면 아직 S3에 올리지 않은 레코드의 offset까지 커밋합니다.
+   - 버퍼 writer는 레코드 타임스탬프의 순서가 뒤바뀌면 아직 S3에 올리지 않은 레코드의 offset까지 커밋합니다.
 4. **시간이 갈수록 느려지는 구조도 찾았습니다(미적용).**
    - mirror `MERGE`가 log 테이블 전체를 스캔합니다.
    - mirror를 파티션 없는 copy-on-write 테이블로 만들어서, 바뀐 행이 든 파일을 매번 다시 씁니다.
@@ -76,20 +76,20 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 | 커밋 빈도 | 몇 초마다 | <span class="pill ok">10분마다</span> 테이블당 2~3회 |
 | 삭제 방식 | equality delete | <span class="pill ok">없음</span> log는 append, mirror는 CoW `MERGE` |
 | 재처리 멱등성 | upsert에 의존 | <span class="pill ok">양호</span> 파일명 고정 + OVERWRITE, log는 파티션 단위 덮어쓰기 |
-| 최신성 | 수 초 | <span class="pill warn">15~25분</span> 윈도우 10분 + 대기 5분 + 실행 시간. 처음 목표는 이벤트 기반 실시간 반영이었지만, 모든 변경을 실시간으로 mirror 스냅샷에 반영하기는 어렵다고 판단해 내부적으로 다시 정한 수준 |
-| 데이터 완전성 | offset 커밋으로 보장 | <span class="pill bad">취약</span> 윈도우 완료를 벽시계로 판단 (3장) |
+| 반영 지연 | 수 초 | <span class="pill warn">최대 15~25분</span> 윈도우 10분 + 대기 5분 + 실행 시간. 윈도우 처음에 들어온 이벤트 기준이고, 윈도우 끝에 들어온 이벤트는 대기 5분 + 실행 시간. 처음 목표는 이벤트 기반 실시간 반영이었지만, 모든 변경을 실시간으로 mirror 스냅샷에 반영하기는 어렵다고 판단해 내부적으로 다시 정한 수준 |
+| 데이터 완전성 | offset 커밋으로 보장 | <span class="pill bad">취약</span> 윈도우 완료를 현재 시각만으로 판단 (3장) |
 | 운영 구성요소 | 커넥터 1종 | <span class="pill warn">증가</span> 커넥터, S3 버퍼, CronJob, Kyuubi, checkpoint 파일 |
 
 </div>
 
 ### 의도대로 동작한 설계
 
-- **버퍼 파일명을 결정적으로 만들었습니다.** `topic+partition+windowStartMs`를 OVERWRITE 모드로 쓰므로, 재처리해도 같은 파일을 같은 내용으로 덮어씁니다.
+- **같은 입력이면 항상 같은 버퍼 파일명이 나오게 했습니다.** `topic+partition+windowStartMs`를 OVERWRITE 모드로 쓰므로, 재처리해도 같은 파일을 같은 내용으로 덮어씁니다.
 - **offset은 파일이 S3에 올라간 뒤에만 커밋하도록 했습니다.** `preCommit()`에서 완료된 파일 기준 offset만 반환하므로 기본적으로 at-least-once입니다. 예외는 4장의 B2입니다.
 - **업로드 중 실패하거나 종료되면 multipart upload를 abort하도록 해서** 반쪽짜리 파일이 남지 않습니다.
 - **log 테이블을 `overwritePartitions`로 써서** 같은 윈도우를 다시 돌려도 중복이 생기지 않습니다.
 - **checkpoint보다 뒤처졌으면 루프를 돌며 따라잡게 했고,** 백필 경로도 분리했습니다.
-- **Debezium `capture.mode=change_streams_update_full`이라 update 이벤트의 `after`가 전체 문서입니다.** 그래서 mirror에서 모든 컬럼을 `UPDATE SET`하는 방식으로 설계했습니다. CDC source 커넥터(Debezium) 운영 설정이 이 값입니다.
+- **Debezium `capture.mode=change_streams_update_full`이라 update 이벤트의 `after`가 전체 문서입니다.** 그래서 mirror에서 모든 컬럼을 `UPDATE SET`하는 방식으로 설계했습니다. 다만 이 문서는 변경 시점이 아니라 change stream이 문서를 다시 조회한 시점의 상태입니다(`updateLookup`). 같은 문서가 짧은 간격으로 여러 번 바뀌면 앞 이벤트의 `after`에 뒤 변경이 이미 들어 있을 수 있습니다. 마지막 상태만 남기는 mirror에는 문제가 없지만, log 테이블의 이벤트별 `after`는 그 시점의 정확한 스냅샷이 아닐 수 있습니다. CDC source 커넥터(Debezium) 운영 설정이 이 값입니다.
 
 ## 3. 핵심 위험: 윈도우 완료 판단 {#handoff}
 
@@ -100,7 +100,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 | 컴포넌트 | 윈도우 W 파일을 완성하거나 처리하는 시점 |
 | --- | --- |
 | buffer_writer (`record` 모드) | 그 Kafka 파티션에 **W 다음 윈도우의 레코드가 도착했을 때** 파일을 닫고 업로드 |
-| batch-writer | **벽시계가 W 종료 + 약 5분을 지났을 때** 경로를 읽고 checkpoint를 W로 전진 |
+| batch-writer | **현재 시각이 W 종료 후 약 5분을 지났을 때** 경로를 읽고 checkpoint를 W로 갱신 |
 
 </div>
 
@@ -115,7 +115,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 같은 일이 다음 상황에서도 생깁니다.
 
 - **버퍼 커넥터의 지연이나 재시작**: 컨슈머 lag이 쌓이면, 과거 timestamp의 레코드가 이미 처리된 윈도우 경로에 나중에 써집니다.
-- **버퍼 커넥터 장애**: 해당 시간대 경로가 없으면 배치 job이 "Partition is not Exist"로 건너뛰고, checkpoint는 그대로 전진합니다.
+- **버퍼 커넥터 장애**: 해당 시간대 경로가 없으면 배치 job이 "Partition is not Exist"로 건너뛰고, checkpoint는 그대로 다음 윈도우로 갱신됩니다.
 - **Kafka 파티션 간 진행 차이**: 한 파티션만 파일을 올려도 경로가 존재하므로, 배치는 윈도우를 완료로 간주합니다.
 
 > **영향**
@@ -139,13 +139,13 @@ S3에서 파일의 `LastModified`가 "해당 윈도우를 배치가 처리한 �
 
 ## 4. buffer_writer 검토 {#buffer}
 
-아래 항목은 모두 자기 검토에서 찾은 것이고, 개선안은 정리만 했을 뿐 아직 적용하지 않았습니다.
+아래 항목은 모두 사후 검토에서 찾은 것이고, 개선안은 정리만 했을 뿐 아직 적용하지 않았습니다.
 
 <div class="findings" markdown="1">
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">B1</span> record 모드는 쉬고 있는 파티션의 파일을 닫지 않습니다
+### <span class="pill bad">높음</span> <span class="id">B1</span> record 모드는 레코드가 더 들어오지 않는 파티션의 파일을 닫지 않습니다
 
 버퍼 커넥터 파티션 writer (record 모드 쓰기 경로)
 {: .where}
@@ -158,7 +158,7 @@ record 모드의 쓰기 함수는 다음 윈도우의 레코드가 와야만 파
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">B2</span> 타임스탬프 역전 시 업로드 전 레코드까지 offset이 커밋됩니다
+### <span class="pill bad">높음</span> <span class="id">B2</span> 타임스탬프 순서가 뒤바뀌면 업로드 전 레코드까지 offset이 커밋됩니다
 
 버퍼 커넥터 파티션 writer (윈도우 계산, 파일 커밋)
 {: .where}
@@ -217,7 +217,7 @@ writer 하나가 Parquet row group(기본 128MB까지)과 S3 part 버퍼(5MB 이
 - GZIP 압축은 CPU 비용이 큽니다. `ZSTD`나 `SNAPPY`가 낫습니다. 지금은 파일 확장자를 GZIP으로 고정해 두어서 함께 바꿔야 합니다.
 - `start()`에서 `open(context.assignment())`를 직접 호출하고, 프레임워크도 `open()`을 다시 호출합니다. 지금은 해가 없지만 중복입니다.
 - README에는 SimpleDateFormat 패턴으로 안내했지만 코드는 Joda-Time을 씁니다. `Y`의 의미가 서로 다르므로(SimpleDateFormat에서는 week-year, Joda에서는 year-of-era) `yyyy`로 통일해야 합니다.
-- 버퍼 레코드에 Kafka partition과 offset을 넣지 않았습니다. 이 둘을 넣으면 하류에서 정확한 중복 제거 키로 쓸 수 있습니다(6장).
+- 버퍼 레코드에 Kafka partition과 offset을 넣지 않았습니다. 이 둘을 넣으면 다운스트림에서 정확한 중복 제거 키로 쓸 수 있습니다(6장).
 
 **상태** 모두 미적용.
 
@@ -233,9 +233,9 @@ buffer_writer와 마찬가지로, 아래 항목의 개선안은 정리만 했고
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">S1</span> 없는 윈도우를 건너뛰고 checkpoint를 전진시킵니다
+### <span class="pill bad">높음</span> <span class="id">S1</span> 없는 윈도우를 건너뛰고 checkpoint를 갱신합니다
 
-배치 진입점 (윈도우 루프, checkpoint 전진)
+배치 진입점 (윈도우 루프, checkpoint 갱신)
 {: .where}
 
 3장의 배치 쪽 원인입니다. 경로가 없으면 처리하지 않지만 checkpoint는 그 윈도우로 넘어가고, 늦게 생긴 파일은 다시 보지 않습니다. 경로가 있어도 모든 Kafka 파티션의 파일이 모였는지는 확인하지 않도록 만들었습니다.
@@ -274,14 +274,14 @@ WHERE (key, seq, kafka_ts, event_ts) IN (
 레코드 변환(배치) · 이벤트 변환기(Java 커넥터)
 {: .where}
 
-Debezium MongoDB 커넥터의 `source.ts_ms`는 oplog 타임스탬프의 초 값을 ms로 바꾼 것이라 항상 1000의 배수이고, `ord`는 같은 초 안의 증가 번호입니다. 두 값을 더하도록 만든 탓에 ord가 1000 이상일 때 다음 초의 값과 겹치거나 순서가 뒤집힙니다.
+Debezium MongoDB 커넥터의 `source.ts_ms`는 oplog 타임스탬프의 초 값을 ms로 바꾼 것이라 항상 1000의 배수이고, `ord`는 같은 초 안의 oplog 순번입니다. 이 순번은 컬렉션별이 아니라 replica set 전체의 쓰기에 매겨지므로, 대상 컬렉션의 변경이 적어도 다른 컬렉션의 쓰기까지 합쳐 커집니다. 두 값을 더하도록 만든 탓에 ord가 1000 이상일 때 다음 초의 값과 겹치거나 순서가 뒤집힙니다.
 
 ```
 초 S, ord 1500  → S*1000 + 1500 = (S+1)*1000 + 500
 초 S+1, ord 3   → (S+1)*1000 + 3          ← 실제로는 더 나중인데 값이 더 작음
 ```
 
-bulk 작업이나 snapshot처럼 초당 1000건이 넘는 변경이 있으면 실제로 발생합니다. 이 값은 log 테이블 키, mirror 최신 판정, 앞 문서에서 이력 보존의 근거로 삼은 키에 모두 쓰입니다. 실제 발생 여부는 버퍼 데이터의 `max(source.ord)`로 검증할 항목입니다.
+replica set 전체에서 초당 1000건이 넘는 쓰기가 있으면, 대상 컬렉션이 아닌 곳의 bulk 작업 때문이라도 실제로 발생합니다. 이 값은 log 테이블 키, mirror 최신 판정, 앞 문서에서 이력 보존의 근거로 삼은 키에 모두 쓰입니다. 실제 발생 여부는 버퍼 데이터의 `max(source.ord)`로 검증할 항목입니다.
 
 **개선 방향** 초와 ord를 자릿수로 분리해 인코딩하고, 새 컬럼으로 추가한 뒤 백필해 전환합니다. **상태** 미적용(6장).
 
@@ -309,7 +309,7 @@ Spark 적재 모듈 (스키마 추론, DataFrame 생성)
 
 - 값이 `None`이면 `StringType`으로 잡힙니다. 그래서 같은 필드가 어떤 문서에서는 null, 어떤 문서에서는 int이면 `(f, String)`과 `(f, Long)`이 둘 다 set에 들어가 같은 이름의 컬럼이 두 개 생깁니다.
 - 테이블이 이미 있으면 기존 스키마로 `createDataFrame`을 호출합니다. 이때 타입이 다른 값이 오면 "LongType can not accept object 'abc'" 같은 오류로 job 전체가 실패합니다.
-- MongoDB는 스키마가 없어서 이런 타입 혼재가 흔합니다. 한 컬렉션의 문제로 같은 실행의 모든 테이블이 멈춥니다.
+- MongoDB는 스키마가 없어서 이런 타입 혼재가 흔합니다. 한 컬렉션의 문제로 같은 배치 실행에서 처리하는 모든 테이블이 멈춥니다.
 
 **개선 방향** 혼재 타입을 문자열로 통일하고 실패를 테이블 단위로 격리합니다. **상태** 미적용(6장).
 
@@ -365,7 +365,7 @@ CronJob 설정, 배치 모니터
 배치 진입점 (토픽 루프)
 {: .where}
 
-- 토픽 하나가 최신이면 `return False`로 `main()` 전체를 끝내서, 뒤 순서의 토픽은 처리되지 않습니다.
+- 토픽 하나가 더 처리할 윈도우가 없으면(이미 최신이면) `return False`로 `main()` 전체를 끝내서, 뒤 순서의 토픽은 처리되지 않습니다.
 - 갱신할 checkpoint를 반복마다 새 dict로 만들어서, 이번에 처리한 토픽만 기록하고 나머지 토픽의 checkpoint를 지웁니다.
 - 지금은 토픽이 하나라 문제가 드러나지 않습니다.
 
@@ -391,7 +391,7 @@ CronJob 설정, 배치 모니터
 
 ## 6. 개선안과 코드 예시 {#fix}
 
-이 장의 개선안은 자기 검토 후 정리한 설계안이며, 아직 적용하지 않았습니다.
+이 장의 개선안은 사후 검토 후 정리한 설계안이며, 아직 적용하지 않았습니다.
 
 ### 윈도우 단위 처리에서 파일 단위 증분 처리로
 
@@ -404,9 +404,9 @@ CronJob 설정, 배치 모니터
 
 윈도우 방식을 유지한다면 최소한 다음이 필요합니다.
 
-- buffer_writer가 쉬고 있는 파티션의 파일을 시간 기준으로 닫도록 합니다(`fusion` 모드의 빈 배치 처리를 `record` 모드에도 적용).
+- buffer_writer가 레코드 유입이 끊긴 파티션의 파일을 시간 기준으로 닫도록 합니다(`fusion` 모드의 빈 배치 처리를 `record` 모드에도 적용).
 - 배치가 윈도우 W를 처리하기 전에, 모든 파티션의 버퍼 커넥터 커밋 offset이 W 종료 이후 레코드까지 진행됐는지 확인합니다.
-- 경로가 없을 때는 checkpoint를 넘기지 않고 경보를 냅니다.
+- 경로가 없을 때는 checkpoint를 갱신하지 않고 경보를 냅니다.
 
 ### B2: offset은 열린 writer 중 가장 작은 offset 직전까지만
 
@@ -479,7 +479,7 @@ sourceTsMsOrd = sourceTsMs * 1_000_000L + sourceOrd;   // 약 1.8e18, long 범�
 
 ## 7. 우선순위 {#plan}
 
-자기 검토 후 정한 적용 순서입니다. 시스템을 일몰해 적용하지 않았고, 같은 구조를 다시 만든다면 이 순서로 고칩니다.
+사후 검토 후 정한 적용 순서입니다. 시스템을 일몰해 적용하지 않았고, 같은 구조를 다시 만든다면 이 순서로 고칩니다.
 
 <div class="steps" markdown="1">
 
@@ -509,7 +509,7 @@ S2 MERGE 원본 쿼리, B2 offset 커밋, S1 "경로 없으면 checkpoint 정지
 
 ### 운영 안정화
 
-B1 쉬는 파티션 파일 닫기, S8 중복 실행 방지, S5 타입 통일.
+B1 유입이 끊긴 파티션의 파일 닫기, S8 중복 실행 방지, S5 타입 통일.
 
 </div>
 
@@ -537,7 +537,7 @@ S6 merge-on-read 전환 + 컴팩션(앞 문서 7장), 또는 `bucket(id_id)`. �
 
 > **대안 검토**
 >
-> 이 구조로 직접 해결하려 했던 문제, 즉 단일 committer, 주기적 커밋, exactly-once는 공식 Iceberg Kafka Connect Sink가 기본으로 제공합니다. 버퍼와 배치 두 컴포넌트를 계속 유지보수하는 비용과 비교해 볼 대안입니다. log 테이블 적재를 공식 Sink로 바꾸고 mirror만 Spark `MERGE` 배치로 두면, 3장의 넘겨받기 문제와 B 계열 이슈가 함께 사라집니다. 이 경우 Sink의 upsert 지원 여부와는 무관합니다. log 테이블은 append만 하기 때문입니다.
+> 이 구조로 직접 해결하려 했던 문제, 즉 단일 committer, 주기적 커밋, exactly-once는 공식 Iceberg Kafka Connect Sink가 기본으로 제공합니다. 버퍼와 배치 두 컴포넌트를 계속 유지보수하는 비용과 비교해 볼 대안입니다. log 테이블 적재를 공식 Sink로 바꾸고 mirror만 Spark `MERGE` 배치로 두면, 3장의 파일 인계 문제와 B 계열 이슈가 함께 사라집니다. 이 경우 Sink의 upsert 지원 여부와는 무관합니다. log 테이블은 append만 하기 때문입니다.
 {: .callout .info}
 
 ## 8. 성과와 기대 효과 {#outcome}
@@ -553,7 +553,7 @@ S6 merge-on-read 전환 + 컴팩션(앞 문서 7장), 또는 `bucket(id_id)`. �
 | 테이블당 커밋 주체 | 최대 8개 task | 배치 job 1개 |
 | 커밋 빈도 | 몇 초마다 | 10분에 테이블당 2~3회 |
 | equality delete | 레코드마다 | 0 (log는 append, mirror는 CoW `MERGE`) |
-| 재처리 | upsert 멱등성에 의존 | 결정적 파일명 + 파티션 덮어쓰기. 같은 윈도우를 다시 돌려도 중복 없음 |
+| 재처리 | upsert 멱등성에 의존 | 같은 입력이면 같은 파일명 + 파티션 덮어쓰기. 같은 윈도우를 다시 돌려도 중복 없음 |
 | 원본 보존 | 없음 | S3 버퍼. Iceberg와 별개로 원본 이벤트를 Parquet로 보관해 백필과 누락 점검의 기준으로 씀 |
 | 장애 처리 | 반쪽 파일, 고아 파일이 남음 | multipart upload abort. checkpoint보다 뒤처지면 따라잡기, 백필 경로 분리 |
 
@@ -570,21 +570,21 @@ S6 merge-on-read 전환 + 컴팩션(앞 문서 7장), 또는 `bucket(id_id)`. �
 | 개선 작업 | 무엇이 바뀌나 | 지금 | 적용 후 (예상) | 근거 |
 | --- | --- | --- | --- | --- |
 | **윈도우 단위 대신 버퍼 파일 단위로 증분 처리** (또는 B1 + S1 수정) | 늦게 도착한 버퍼 파일의 누락 | 오류 없이 누락 가능 | 0 (버퍼와 log 건수 일치) | 3장 |
-| **offset은 열린 writer 중 가장 작은 offset 직전까지만 커밋** (B2) | 타임스탬프 역전 시 유실 | 재시작·리밸런싱 때 발생 가능 | 0 | 4장 |
+| **offset은 열린 writer 중 가장 작은 offset 직전까지만 커밋** (B2) | 타임스탬프 순서가 뒤바뀔 때 유실 | 재시작·리밸런싱 때 발생 가능 | 0 | 4장 |
 | **MERGE 원본을 키별 최신 1건으로, 이번 윈도우만 읽기** (S2) | mirror에 반영되지 않는 변경 | 세 컬럼 `max`가 엇갈리면 누락 | 0 (키별 `row_number` 1건) | 5장 |
 | | MERGE가 읽는 log 범위 | 누적 전체, 시간이 갈수록 증가 | 10분 윈도우 하나. 실행 시간이 운영 기간과 무관해짐 | 5장 |
 | **순서 값 `__source_ts_ms_ord`를 다시 인코딩** (S3) | 같은 초에 ord ≥ 1000일 때 순서 역전·값 충돌 | 대량 변경 시 발생 | 0 | 5장 |
 | **MERGE에서 버전을 비교해 더 새로운 변경만 반영** (S4) | 늦게 온 과거 변경이 최신 상태를 덮어씀 | 백필·지연 시 발생 | 0. 처리 순서와 무관한 결과 | 5장 |
-| **컬럼 타입을 통일하고 실패를 테이블 단위로 격리** (S5) | 한 컬렉션의 타입 혼재로 멈추는 범위 | 같은 실행의 모든 테이블 | 그 테이블 하나 | 5장 |
+| **컬럼 타입을 통일하고 실패를 테이블 단위로 격리** (S5) | 한 컬렉션의 타입 혼재로 멈추는 범위 | 같은 배치 실행의 모든 테이블 | 그 테이블 하나 | 5장 |
 | **log 테이블 파티션을 일 단위로 바꾸기** (S7) | log 테이블 파티션 수 | 연간 약 52,000개 | 연간 365개 | 5장 |
 | **배치 중복 실행 막기** (S8) | 같은 테이블에 MERGE하는 driver | pod 재시작 시 2개 가능 | 항상 1개 | 5장 |
-| **log 적재를 공식 Iceberg Sink로 바꾸기** (대안) | 운영 구성요소 | 커넥터, S3 버퍼, CronJob, Kyuubi, checkpoint | Sink + mirror MERGE 배치. 넘겨받기 문제 자체가 사라짐 | 7장 |
+| **log 적재를 공식 Iceberg Sink로 바꾸기** (대안) | 운영 구성요소 | 커넥터, S3 버퍼, CronJob, Kyuubi, checkpoint | Sink + mirror MERGE 배치. 파일 인계 문제 자체가 사라짐 | 7장 |
 
 </div>
 
 > **바뀌지 않는 것**
 >
-> mirror 반영 지연: 15~25분 → **그대로**. 이번 개선의 목표가 아닙니다. (2장)
+> mirror 반영 지연: 최대 15~25분 → **그대로**. 이번 개선의 목표가 아닙니다. (2장)
 {: .callout .info}
 
 > **측정 방법**

@@ -120,6 +120,8 @@ ZooKeeper 서버 여러 대를 묶은 것을 앙상블(ensemble)이라고 합니
 2. 하나만 성공합니다. 성공한 쪽이 leader입니다.
 3. 나머지는 그 znode에 watch를 겁니다. leader가 죽어 세션이 끊기면 znode가 지워지고, 알림을 받은 후보들이 다시 1번을 합니다.
 
+이 방식은 간단하지만, leader가 죽는 순간 모든 후보가 한꺼번에 깨어나 다시 생성을 시도합니다. 아래 분산 lock에서 피하려는 herd effect가 그대로 생깁니다. 후보가 많다면 lock과 같은 방식을 씁니다. 각 후보가 `/election/n-`을 ephemeral + sequential로 만들고, 순번이 가장 작은 후보가 leader가 되며, 나머지는 바로 앞 순번에만 watch를 겁니다. leader가 죽으면 다음 순번 하나만 깨어납니다.
+
 ### 분산 lock
 
 1. `/locks/table-a/lock-`를 ephemeral + sequential로 만듭니다.

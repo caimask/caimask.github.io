@@ -17,9 +17,9 @@ author: caimask
 
 ## 요약 {#tldr}
 
-1. **토스와 저는 같은 문제의 다른 갈래를 겪었습니다.** 토스는 처음부터 coordinator 하나가 커밋하는 커넥터(Databricks/Tabular Iceberg Sink)를 써서 커밋 경합은 없었습니다. 대신 **같은 커밋 안에서 equality delete가 제대로 동작하지 않아 중복 행이 생기는 정합성 문제**를 세 가지 경로로 겪었습니다. 제가 만든 커넥터는 task마다 `put()`마다 커밋하도록 설계해 이 중복 문제는 피했지만, 그 대가로 커밋 경합을 겪었습니다. 이 경합은 buffer + Spark 배치 구조로 바꿔 해소했습니다.
-2. **토스의 세 가지 문제는 제 커넥터 구조에서는 생기지 않았습니다.** 하지만 앞 문서에서 개선안으로 정리한 "커밋 묶기"를 적용하면, 그중 스키마 변경 문제(이슈 3)가 그대로 생긴다는 점을 이 비교로 확인했습니다. coordinator까지 도입하면 이슈 1, 2도 해당됩니다.
-3. **토스 방식을 구현하는 가장 짧은 길**은 제 커넥터에 ① 커밋을 일정 간격으로 묶고 ② `insertedRowMap`을 writer 밖의 레지스트리로 옮기는 것이라고 판단했습니다. 제 커넥터의 writer 핵심부(`BaseEqualityDeltaWriter`)가 토스가 쓴 커넥터와 같은 구조라서, 고칠 지점도 거의 같습니다.
+1. **토스와 저는 같은 문제를 서로 다른 형태로 겪었습니다.** 토스는 처음부터 coordinator 하나가 커밋하는 커넥터(Databricks/Tabular Iceberg Sink)를 써서 커밋 경합은 없었습니다. 대신 **같은 커밋 안에서 equality delete가 제대로 동작하지 않아 중복 행이 생기는 정합성 문제**를 세 가지 경로로 겪었습니다. 제가 만든 커넥터는 task마다 `put()`마다 커밋하도록 설계해 이 중복 문제는 피했지만, 그 대가로 커밋 경합을 겪었습니다. 이 경합은 buffer + Spark 배치 구조로 바꿔 해소했습니다.
+2. **토스의 세 가지 문제는 제 커넥터 구조에서는 생길 조건이 없었습니다.** 일부러 막은 것이 아니라, 커밋을 `put()`마다 한 구조의 부수 효과입니다. 하지만 앞 문서에서 개선안으로 정리한 "커밋 묶기"를 적용하면, 그중 스키마 변경 문제(이슈 3)가 그대로 생긴다는 점을 이 비교로 확인했습니다. coordinator까지 도입하면 이슈 1, 2도 해당됩니다.
+3. **토스 방식을 구현하는 가장 짧은 길**은 제 커넥터에 ① 커밋을 일정 간격으로 묶고 ② `insertedRowMap`을 writer 밖의 레지스트리로 옮기는 것이라고 판단했습니다. 두 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 써서, 고칠 지점도 거의 같습니다.
 4. **토스 글은 Apache 공식 커넥터가 upsert를 지원하지 않는다고 밝혔습니다(2025년 9월 기준).** 앞 문서 8장에서 정리한 Apache 버전의 upsert 공백과 같은 내용입니다. 그래서 토스도 Databricks(Tabular) 버전을 썼습니다.
 
 </div>
@@ -97,7 +97,7 @@ Iceberg 스펙의 sequence number 규칙 때문에 생기는 제약입니다.
 | 삭제 방식 | equality + position delete (MOR) | equality + position delete (MOR) | 파일 재작성 (CoW) |
 | 같은 커밋 내 중복 위험 | <span class="pill warn">있었음</span> 세 가지 경우, 수정 완료 | <span class="pill ok">없음</span> 커밋이 `put()` 단위라 writer와 맵의 수명이 같음 | <span class="pill ok">없음</span> |
 | 커밋 경합 | <span class="pill ok">없음</span> | <span class="pill bad">심함</span> | <span class="pill ok">없음</span> (중복 실행 시 예외) |
-| 최신성 | near-real-time | 수 초 (경합이 없을 때) | 15~25분 |
+| 반영 지연 | near-real-time | 수 초 (경합이 없을 때) | 최대 15~25분 |
 | 스키마 변경 | writer 교체 + Registry | 레코드마다 확인 후 별도 커밋 | `ALTER TABLE` + mergeSchema |
 | Exactly-once | Coordinator + control topic | at-least-once + upsert 멱등성 | at-least-once + 파티션 덮어쓰기 |
 
@@ -105,7 +105,7 @@ Iceberg 스펙의 sequence number 규칙 때문에 생기는 제약입니다.
 
 > **정리**
 >
-> 토스 방식은 "제 커넥터의 writer 핵심부 + 단일 committer + 정합성 보완 3가지"로 볼 수 있습니다. writer 핵심부는 이미 같으므로, 제 커넥터에 빠져 있던 것은 커밋을 묶고 한 곳에서 하는 구조와, 그 구조로 바꿀 때 생기는 정합성 구멍을 막는 장치입니다.
+> 토스 방식은 "제 커넥터의 writer 핵심부 + 단일 committer + 정합성 보완 3가지"로 볼 수 있습니다. writer 핵심부는 같은 라이브러리 클래스를 쓰므로, 제 커넥터에 빠져 있던 것은 커밋을 묶고 한 곳에서 하는 구조와, 그 구조로 바꿀 때 생기는 정합성 구멍을 막는 장치입니다.
 {: .callout .info}
 
 ## 3. 토스의 세 가지 이슈와 제 커넥터 {#issues}
@@ -224,7 +224,7 @@ public Map<TopicPartition, OffsetAndMetadata> preCommit(Map<TopicPartition, Offs
 
 - Kafka Connect는 `offset.flush.interval.ms`(기본 60초)마다 `preCommit()`을 부릅니다. 그래서 커밋 간격은 이 값의 배수로 잡아야 합니다.
 - 한 TopicPartition의 레코드가 여러 테이블로 나뉘므로, 모든 테이블 커밋이 끝난 뒤에 offset을 반환해야 합니다. 중간에 실패하면 예외를 던져 재처리합니다. upsert라 재처리해도 결과는 같습니다.
-- 파티션에 들어온 레코드가 전부 필터링되거나 변환에서 빠지면 그 파티션은 어느 테이블 상태에도 기록되지 않습니다. 이런 파티션의 offset은 Connect가 넘겨준 `current` 값으로 함께 전진시켜야 lag이 쌓이지 않습니다.
+- 파티션에 들어온 레코드가 전부 필터링되거나 변환에서 빠지면 그 파티션은 어느 테이블 상태에도 기록되지 않습니다. 이런 파티션의 offset은 Connect가 넘겨준 `current` 값으로 함께 갱신해야 lag이 쌓이지 않습니다.
 - 건수 조건(`max-records`)도 함께 두기로 했습니다. 레지스트리와 Parquet 버퍼의 메모리 사용량이 커밋 간격 동안 들어온 키 수에 비례하기 때문입니다.
 
 ### 적재 유틸: 스키마 변경 시 writer 교체
@@ -325,9 +325,9 @@ private boolean internalPosDelete(StructLike key) {
 
 | 요구사항 | 적합한 방식 |
 | --- | --- |
-| mirror 최신성 5~10분 이내 | 커넥터 1단계 (토스 방식). equality delete가 생기므로 컴팩션 운영 필수 |
-| 최신성 15~30분 허용, 읽기 성능과 단순한 테이블 상태가 중요 | buffer + Spark 배치. 「Buffer Writer 배치 적재 리뷰」에서 정리한 넘겨받기·정합성 개선안(미적용)을 먼저 적용 |
-| 이력 테이블(log)만 실시간, mirror는 주기적 | log는 Apache 공식 커넥터(append, exactly-once), mirror는 log에서 Spark `MERGE`. 버퍼 S3 계층과 윈도우 넘겨받기 문제가 사라짐 |
+| mirror 반영 지연 5~10분 이내 | 커넥터 1단계 (토스 방식). equality delete가 생기므로 컴팩션 운영 필수 |
+| 반영 지연 15~30분 허용, 읽기 성능과 단순한 테이블 상태가 중요 | buffer + Spark 배치. 「Buffer Writer 배치 적재 리뷰」에서 정리한 파일 인계·정합성 개선안(미적용)을 먼저 적용 |
+| 이력 테이블(log)만 실시간, mirror는 주기적 | log는 Apache 공식 커넥터(append, exactly-once), mirror는 log에서 Spark `MERGE`. 버퍼 S3 계층과 윈도우 파일 인계 문제가 사라짐 |
 | 테이블당 커밋 1회, exactly-once, 다수 토픽 통합 | 커넥터 2단계 또는 Tabular 포크 |
 
 </div>
@@ -341,22 +341,22 @@ private boolean internalPosDelete(StructLike key) {
 
 ### 기존 구현의 성과
 
-외부 사례와 나란히 놓고 보니, 제가 만든 구현이 이미 갖추고 있던 것이 분명해졌습니다.
+외부 사례와 나란히 놓고 보니, 제 구현에서 무엇이 구조상 해당되지 않았고 무엇이 같은지가 분명해졌습니다. 아래 표의 첫 두 행은 제가 만든 성과가 아니라 비교로 확인한 사실입니다.
 
 <div class="table-wrap" markdown="1">
 
-| 구분 | 성과 |
+| 구분 | 확인한 것 |
 | --- | --- |
-| 정합성 | 토스가 운영 중에 겪은 세 가지 중복 문제가 제 커넥터 구조에서는 생기지 않았음. Kafka 키가 테이블 id와 같고(이슈 1), 커밋이 `put()` 단위라 writer와 맵의 수명이 커밋과 같음(이슈 2, 3) |
-| writer 설계 | writer 핵심부(`BaseEqualityDeltaWriter`)가 토스가 쓴 커넥터와 같은 구조. 같은 커밋 안의 중복은 position delete, 이전 커밋의 행은 equality delete로 지우는 규칙을 이미 따름 |
-| 구조 전환 (적용함) | buffer + Spark 배치로 바꾸면서 커밋 경합과 equality delete를 함께 없앰. 테이블당 커밋 주체 최대 8개 task → 배치 job 1개, 커밋 몇 초마다 → 10분에 테이블당 2~3회, equality delete 0. 토스와는 다른 갈래로 같은 문제를 푼 셈 |
+| 정합성 (구조상 해당 없음) | 토스가 운영 중에 겪은 세 가지 중복 문제는 제 커넥터 구조에서 생길 조건이 없었음. 일부러 막은 것이 아니라 커밋을 `put()`마다 한 구조의 부수 효과이고, 같은 구조가 커밋 경합의 원인이었음. Kafka 키가 테이블 id와 같고(이슈 1), 커밋이 `put()` 단위라 writer와 맵의 수명이 커밋과 같음(이슈 2, 3) |
+| writer 설계 (같은 라이브러리) | 두 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 씀. 같은 커밋 안의 중복은 position delete, 이전 커밋의 행은 equality delete로 지우는 규칙은 이 라이브러리 클래스가 정한 것 |
+| 구조 전환 (적용함) | buffer + Spark 배치로 바꾸면서 커밋 경합과 equality delete를 함께 없앰. 테이블당 커밋 주체 최대 8개 task → 배치 job 1개, 커밋 몇 초마다 → 10분에 테이블당 2~3회, equality delete 0. 토스와는 다른 방식으로 같은 문제를 푼 셈 |
 | 분석 | 커밋 경합 리뷰에서 개선안으로 정리한 "커밋 묶기"가 이슈 3을 새로 만든다는 점을 이 비교로 찾고, 회귀를 막을 수정 지점(레지스트리)을 정리함 |
 
 </div>
 
 ### 개선을 적용하면 얻는 것
 
-제 커넥터에 토스 방식을 적용했다면의 예상입니다. 적재 시스템을 일몰해 적용하지 않은 가정이며, 수치는 운영 설정(task 3개, 토픽 1개, 커밋 간격 5분)으로 계산했습니다.
+제 커넥터에 토스 방식을 적용했을 경우를 예상한 것입니다. 적재 시스템을 일몰해 적용하지 않은 가정이며, 수치는 운영 설정(task 3개, 토픽 1개, 커밋 간격 5분)으로 계산했습니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -373,7 +373,7 @@ private boolean internalPosDelete(StructLike key) {
 
 > **대가로 내주는 것**
 >
-> mirror 최신성: 수 초(경합이 없을 때) → **5분 이내**. 그래도 배치 방식(15~25분)보다는 빠릅니다. (7장)
+> mirror 반영 지연: 수 초(경합이 없을 때) → **5분 이내**. 그래도 배치 방식(최대 15~25분)보다는 빠릅니다. (7장)
 {: .callout .warn}
 
 > **측정 방법**

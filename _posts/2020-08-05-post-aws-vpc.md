@@ -197,7 +197,7 @@ ZooKeeper의 임시 노드와 leader 선출은 [Apache ZooKeeper](/2020/09/19/po
 | private subnet → S3 | Gateway endpoint | <span class="pill ok">무료</span> |
 | private subnet → S3 | NAT Gateway | <span class="pill bad">GB당 처리 요금</span> 대량 적재면 큼 |
 | private subnet → Glue Catalog, STS | NAT 또는 Interface endpoint | 요청 위주라 작음 |
-| Kafka broker ↔ consumer, 다른 AZ | AZ 간 전송 | GB당 양방향 요금. `client.rack`으로 같은 AZ replica에서 읽게 해 줄일 수 있음 |
+| Kafka broker ↔ consumer, 다른 AZ | AZ 간 전송 | GB당 양방향 요금. consumer의 `client.rack`과 브로커의 `broker.rack`·`replica.selector.class`(`RackAwareReplicaSelector`)를 함께 설정해 같은 AZ replica에서 읽게 하면 줄일 수 있음 |
 
 </div>
 
@@ -239,7 +239,7 @@ ZooKeeper의 임시 노드와 leader 선출은 [Apache ZooKeeper](/2020/09/19/po
 | **RDS를 Multi-AZ로 전환** | DB가 있는 AZ 장애 시 | DB가 단일 AZ에 있어 함께 중단 | standby로 자동 전환 (보통 1~2분) | 6장 |
 | **ZooKeeper·KRaft controller를 AZ 3곳에 나눠 배치** | 합의 클러스터의 AZ 장애 내성 | 이전 구성에서 다루지 않음 | AZ 1곳이 죽어도 과반수 유지 | 4장 |
 | **HDFS NameNode를 HA로 구성** | NameNode 장애 시 | 단일 NameNode라면 클러스터 중단 | ZKFC가 standby를 자동 승격 | 6장 |
-| **Kafka consumer에 `client.rack` 설정** | consumer의 AZ 간 전송 | 기본 설정이면 다른 AZ의 leader에서 읽음 | 같은 AZ의 replica에서 읽음 | 7장 |
+| **Kafka consumer에 `client.rack`, 브로커에 `replica.selector.class` 설정** | consumer의 AZ 간 전송 | 기본 설정이면 다른 AZ의 leader에서 읽음 | 같은 AZ의 replica에서 읽음 | 7장 |
 
 </div>
 

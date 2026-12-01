@@ -5,7 +5,7 @@ tags: [Airflow, MWAA, AWS Glue, Terraform, Data Pipeline]
 author: caimask
 ---
 
-여러 원천(MySQL, Elasticsearch, S3 파일, DynamoDB)의 데이터와 서비스 로그를 S3 데이터 레이크에 입수하는 파이프라인을 직접 만들어 운영했습니다. 처음에는 Glue job 하나가 스케줄러로 동작했고, 이를 AWS MWAA로 옮겼습니다. 이 글은 전환 전 구조, 옮긴 이유, MWAA 환경 구성, 스케줄러 로직을 DAG으로 옮긴 방식, 이후 운영하며 더한 것을 정리한 기록입니다. 2024-09까지 직접 운영했고, 이후 같은 구성 그대로 다른 담당자에게 넘겼습니다. 이관된 구성은 2026-06에 입수 파이프라인을 Databricks로 옮기면서 정리됐습니다.
+여러 원천(MySQL, Elasticsearch, S3 파일, DynamoDB)의 데이터와 서비스 로그를 S3 데이터 레이크에 입수하는 파이프라인을 직접 만들어 운영했습니다. 처음에는 Glue job 하나가 스케줄러로 동작했고, 이를 AWS MWAA로 옮겼습니다. 이 글은 전환 전 구조, 옮긴 이유, MWAA 환경 구성, 스케줄러 로직을 DAG으로 옮긴 방식, 이후 운영하며 더한 것을 정리한 기록입니다. 2024-09까지 직접 운영했고, 이후 같은 구성 그대로 다른 담당자에게 넘겼습니다. 이관된 구성은 2026-06에 입수 파이프라인을 Databricks로 옮기면서 폐기됐습니다.
 
 작성 2026-10-23 · 역할 입수 라이브러리와 Glue 스케줄러 설계·개발, MWAA 환경 구성과 DAG 전환(2022-10), Glue 4.0 전환(2024-08 ~ 09), 직접 운영(~2024-09) · Airflow 2.2.2(MWAA) · AWS Glue 2.0 → 4.0 · Terraform
 {: .meta}
@@ -92,7 +92,7 @@ Glue Trigger (매시)
 
 </div>
 
-대상이 늘수록 이 코드를 계속 키워야 했습니다. 실행 판단과 재시도, 이력, 동시성 제어는 Airflow에 맡기고, 입수 로직(라이브러리와 Spark job)만 남기기로 했습니다. 실행 계층으로는 가장 널리 쓰이는 워크플로 관리 도구인 Airflow를 골랐고, 직접 구성하는 대신 주로 쓰는 클라우드(AWS)의 관리형 서비스인 MWAA를 택했습니다. 이유는 두 가지였습니다. 솔루션 운영을 직접 하지 않고 비용으로 해결하고, AWS 안에 있는 사내 여러 서비스와 저장소에 접근하기 쉬운 구조로 설계할 수 있기 때문입니다.
+대상이 늘수록 이 코드를 계속 키워야 했습니다. 실행 판단과 재시도, 이력, 동시성 제어는 Airflow에 맡기고, 입수 로직(라이브러리와 Spark job)만 남기기로 했습니다. 실행 계층으로는 가장 널리 쓰이는 워크플로 관리 도구인 Airflow를 골랐고, 직접 구성하는 대신 주로 쓰는 클라우드(AWS)의 관리형 서비스인 MWAA를 택했습니다. 이유는 두 가지였습니다. Airflow를 직접 운영하는 부담을 비용을 내고 AWS에 맡기고, AWS 안에 있는 사내 여러 서비스와 저장소에 접근하기 쉬운 구조로 설계할 수 있기 때문입니다.
 
 ## 3. MWAA 환경 구성 {#mwaa}
 
@@ -104,7 +104,7 @@ Terraform으로 MWAA 환경과 접근 경로를 정의하고, 개발·운영 환
 | --- | --- |
 | 환경 | Airflow 2.2.2, `mw1.medium`, worker 1 ~ 10(개발) / 1 ~ 20(운영). 스케줄러·DAG 처리·태스크·워커·웹서버 로그를 CloudWatch로 |
 | 동시성 | `core.parallelism` 100, `core.dag_concurrency` 20 |
-| 파싱 | `min_file_process_interval` 300초, `dag_dir_list_interval` 300초, `dag_file_processor_timeout` 240초 |
+| 파싱 | `min_file_process_interval` 300초, `dag_dir_list_interval` 300초, `dag_file_processor_timeout` 240초. 파일 하나의 import 한도인 `dagbag_import_timeout`은 따로 정하지 않아 기본값 30초 |
 | 웹서버 접근 | 웹서버는 `PRIVATE_ONLY`로 두고, 내부 ALB(HTTP → HTTPS 리다이렉트) + Route 53 레코드로 사내망에서만 접근 |
 | 설정 전달 | Airflow 설정의 `custom.*` 값(환경, Glue 스크립트 버킷, 실행 role)을 플러그인이 환경 변수로 풀어 줌. DAG 코드와 Glue job이 같은 방식으로 설정을 읽음 |
 | 배포 | 플러그인(zip)과 requirements를 S3에 올리고, 원하면 바로 환경에 반영(`update-environment`, 약 20분). 배포 기록은 Slack으로 |
@@ -180,7 +180,7 @@ Glue job 실행은 플러그인에 둔 Glue 오퍼레이터가 맡습니다. Air
 | 선택지 | 판단 | 이유 |
 | --- | --- | --- |
 | 스케줄러 job을 고쳐 쓰기 vs 워크플로 엔진 도입 | Airflow 도입 | 실행 판단, 재시도, 이력, 동시성 제어를 계속 직접 만들고 있었음. 입수 로직만 남기고 나머지는 엔진에 맡김 |
-| Airflow 직접 운영 vs MWAA | MWAA | 솔루션 운영을 비용으로 해결하고, 같은 AWS 안의 사내 서비스·저장소에 접근하기 쉬운 구조. 대가로 Airflow 버전과 설정 변경 속도(반영에 약 20분)는 MWAA를 따름 |
+| Airflow 직접 운영 vs MWAA | MWAA | Airflow 직접 운영 부담을 비용을 내고 AWS에 맡기고, 같은 AWS 안의 사내 서비스·저장소에 접근하기 쉬운 구조. 대가로 Airflow 버전과 설정 변경 속도(반영에 약 20분)는 MWAA를 따름 |
 | 등록 절차를 Airflow 방식으로 바꾸기 vs 설정 테이블 유지 | 설정 테이블 유지 | 대상 등록과 입수 라이브러리, Spark job을 그대로 두고 실행 계층만 바꿔 전환 범위를 줄임 |
 | 대상을 태스크로 묶은 DAG 몇 개 vs 대상마다 DAG | 대상마다 DAG | 대상마다 스케줄·선행 작업·재처리 단위가 달라, 실패와 재처리를 대상 하나 단위로 다룸 |
 | 동시성 제어를 코드로 유지 vs pool | pool | 그룹이 쓸 수 있는 양과 작업이 쓰는 양을 선언만 하고, 대기와 해제는 Airflow에 맡김 |
