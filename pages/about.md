@@ -18,25 +18,30 @@ CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 설
 
 <div class="table-wrap" markdown="1">
 
-| 분야 | 기술 | 근거 |
-| --- | --- | --- |
-| 데이터 플랫폼·거버넌스 | Databricks · Unity Catalog · Terraform · Terragrunt | [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac) |
-| 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) |
-| 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Schema Registry(Avro) | [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline) |
-| 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · Glue Catalog · S3 | [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion) |
-| 워크플로 | Airflow(AWS MWAA) · Glue job | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) |
-| 인프라 | Kubernetes(EKS) · Helm · Terraform · Jenkins · CloudWatch | 위 사례 전반 |
-| 언어 | Java · Python · [그 밖의 언어] | |
+| 파트 | 분야 | 기술 | 근거 |
+| --- | --- | --- | --- |
+| 데이터 엔지니어링 | 데이터 플랫폼·거버넌스 | Databricks · Unity Catalog · Terraform · Terragrunt | [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac) |
+| 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Schema Registry(Avro) | [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline) |
+| 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · Glue Catalog · S3 | [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion) |
+| 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) · Glue job | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) |
+| 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) |
+| 공통 | 인프라 | Kubernetes(EKS) · Helm · Terraform · Jenkins · CloudWatch | 위 사례 전반 |
+| 공통 | 언어 | Java · Python · [그 밖의 언어] | |
 
 </div>
 
 ## 대표 사례 {#cases}
 
+**데이터 엔지니어링**
+
 - **[Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)** (2026-02 ~ 현재): 정책을 제안해 조직 전체의 동의를 얻고, product 단위 표준 모듈로 구현해 product 8개를 운영.
-- **[글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact)** (2026-10 ~ 현재): 분석 플랫폼을 직접 구상해 개념 문서를 팀에 공유하고, 개인 진행으로 13개국 휴일 달력·휴일 지수 평가 절차·환율 적재를 만들어 분석가와 활용도 확인.
 - **[이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)** (2023-08 ~ 2025-10): CDC 토픽 하나를 적재·API 호출·지연 측정 커넥터가 각자 소비하는 구조와 Kafka Connect 플러그인 개발.
 - **[CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)** (2023-08 ~ 2024-12): Iceberg sink 커넥터를 만들고, 커밋 경합을 짚어 buffer + Spark 배치 구조로 전환.
 - **[MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline)** (2022-10 ~ 2024-09): Glue 스케줄러를 MWAA로 옮겨 설정 기반 DAG으로 입수 관리. 이후 다른 담당자에게 이관.
+
+**분석 기반·데이터 활용** (진행 중)
+
+- **[글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact)** (2026-10 ~ 현재): 분석가들이 필요로 한 외부 이벤트 데이터를 위해 분석 플랫폼을 직접 구상해 개념 문서를 팀에 공유하고, 정식 요구 사항 전에 개인적으로 13개국 휴일 달력·휴일 지수 평가 절차·환율 적재를 만들어 분석가와 활용도 확인.
 
 전체 목록은 [포트폴리오](/portfolio/)에 있습니다.
 
