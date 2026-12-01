@@ -8,10 +8,20 @@ icon: "fa-folder-open"
 <!-- 자리표시자: [대괄호] 안을 실제 정보로 바꿔 주세요. -->
 **[이름] · 데이터 엔지니어 · [N]년차** · CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 직접 설계·개발하고 운영했고, Databricks의 데이터 공간·권한 정책을 설계해 IaC로 운영하고 있습니다. 경력과 연락처는 [About](/about/)에 있습니다.
 
-데이터 파이프라인을 설계·개발하고 운영해 온 기록입니다. 직접 만든 시스템이 어디서 한계에 부딪혔는지 원인을 짚고, 구조를 바꾸거나 개선 순서를 세운 사례를 한 페이지씩 정리했습니다. 각 사례 끝에서 원인 분석과 코드 수준의 검토를 담은 상세 문서로 이어집니다.
+## 핵심 역량 {#skills}
 
-기술: Databricks(Unity Catalog) · Kafka · Kafka Connect · Debezium · Apache Iceberg · Spark · Airflow · Kubernetes · Helm · Terraform · Terragrunt · AWS(S3, Glue, Glue Catalog, EKS, MWAA)
-{: .meta}
+<div class="table-wrap" markdown="1">
+
+| 분야 | 기술 | 대표 사례 |
+| --- | --- | --- |
+| 데이터 플랫폼·거버넌스 | Databricks(Unity Catalog) · Terraform · Terragrunt | 권한 정책을 제안해 조직 합의를 얻고 product 8개를 표준 모듈로 운영 |
+| 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | CDC 이벤트 하나를 여러 하류가 소비하는 구조, 커넥터 개발과 오픈소스 패치 |
+| 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · S3 | 적재가 느려진 원인을 찾아 적재 구조를 바꿈 |
+| 워크플로 | Airflow(AWS MWAA) | 스케줄러 job을 MWAA로 옮겨 대상 단위로 실행·재시도·재처리 |
+
+</div>
+
+사례마다 무엇을 했고 어떤 판단을 했는지를 한 페이지로 정리했습니다. 모든 작업은 진행 과정과 회고까지 [작업 기록](#docs)으로 남깁니다.
 
 ## 사례 {#cases}
 
@@ -25,7 +35,7 @@ icon: "fa-folder-open"
 
 데이터 공간과 권한 정책을 직접 제안해 조직 전체의 동의를 얻고, 관리 단위를 조직에서 product로 바꿔 product 하나가 카탈로그·권한·SP 묶음 하나가 되는 표준 모듈로 구현했습니다.
 
-**결과**: product 8개(AWS·GCP 두 account)를 같은 모듈로 운영, 운영 중 드러난 churn·SP 권한·승인 화면 문제를 구조로 해소, 설계 결정 기록 23건
+**결과**: product 8개(AWS·GCP 두 account)를 같은 모듈로 운영. 변경할 때마다 무관한 리소스가 함께 바뀌던 문제, 서비스 계정 권한이 그룹 변경에 흔들리던 문제, 승인 화면에 그룹이 안 보이던 문제를 구조로 해소. 설계 결정 기록 23건
 
 </div>
 
@@ -37,7 +47,7 @@ icon: "fa-folder-open"
 
 원본 DB 변경을 Debezium으로 Kafka에 발행하고, 하나의 CDC 토픽을 데이터 레이크 적재·내부 API 호출·외부 발행·지연 측정이 각자 소비하는 구조를 만들었습니다. 하류 연동은 모두 Kafka Connect 플러그인으로 개발해 EKS 위 클러스터에서 운영했습니다.
 
-**판단**: 하류 연동을 플러그인으로 통일, 실제로 바뀐 변경만 설정 기반으로 분배, 외부 호출 실패는 DLQ로 격리, 설정으로 안 풀리는 문제는 오픈소스(Avro Converter·Debezium) 수정
+**판단**: 하류 연동을 Kafka Connect 플러그인으로 통일, 실제로 바뀐 변경만 골라 용도별로 분배, 외부 API 호출 실패는 별도 토픽(DLQ)으로 격리, 설정으로 안 풀리는 문제는 오픈소스(Avro Converter·Debezium) 코드를 직접 수정
 
 </div>
 
@@ -49,7 +59,7 @@ icon: "fa-folder-open"
 
 원본 DB(DocumentDB, 이후 MongoDB Atlas)의 CDC 이벤트를 Iceberg에 적재하는 Kafka Connect sink를 만들어 운영했습니다. 커밋 경쟁으로 느려지자 원인을 짚어 buffer + Spark 배치 구조로 바꿨습니다.
 
-**결과**: 테이블당 커밋 주체 8 → 1, 커밋 몇 초마다 → 10분에 2~3회, equality delete 0
+**결과**: 한 테이블에 동시에 커밋하던 writer 8개 → 1개, 커밋 몇 초마다 → 10분에 2~3회, 행마다 생기던 삭제 표시 파일(equality delete) 없앰
 
 </div>
 
@@ -61,26 +71,28 @@ icon: "fa-folder-open"
 
 Glue job 하나가 스케줄러로 동작하던 입수 파이프라인을 MWAA로 옮겼습니다. 환경은 Terraform으로 구성하고, MySQL 설정 row 하나가 DAG 하나가 되게 했습니다. 이후 대상 증가로 생긴 DAG 파싱 과부하를 분석해 개선 순서를 세웠습니다.
 
-**결과**: 대상마다 DAG(로그 수집만 약 300개), 동시성 큐 → pool, 태스크 단위 재시도·감사 로그·대상 단위 재처리, 스케줄러 Glue job 2개 삭제
+**결과**: 입수 대상마다 독립 실행 단위(DAG, 로그 수집만 약 300개), 실패 시 대상 단위로 재시도·알림·재처리, 실행 이력은 태스크 단위 로그로, 스케줄러용 Glue job 2개 삭제
 
 </div>
 
 </div>
 
-## 상세 문서 {#docs}
+## 작업 기록과 회고 {#docs}
+
+진행 과정, 판단 근거, 회고를 그대로 남긴 기록입니다. 무엇을 했는지는 위 사례 페이지만으로 파악할 수 있고, 이 기록은 세부 근거가 궁금할 때 보시면 됩니다.
 
 <div class="table-wrap" markdown="1">
 
-| 문서 | 사례 | 내용 |
+| 기록 | 사례 | 내용 |
 | --- | --- | --- |
-| [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | Databricks 정책·IaC | 카탈로그·관리자·외부 데이터 정책, 조직 → product 관리 단위 전환, product 단위 표준 모듈과 운영 중 고친 churn·권한 문제 |
-| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 실제 변경만 고르는 분배 기준, 설정 기반 다중 분배와 오류 격리, 트리거의 DLQ, 지연 측정, 회고 E1~E3 |
-| [쿠버네티스 위 Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) | 이벤트 기반 파이프라인 | EKS·Helm 클러스터 구성, 커넥터 배포 CI, Avro Converter·Debezium 패치의 원인과 대가 |
-| [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) | CDC → Iceberg | 커넥터가 느렸던 원인, OCC와 lock, 삭제 방식, 테이블 운영 최적화 |
-| [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | CDC → Iceberg | 전환한 구조의 성과와 자기 검토로 찾은 결함, 개선안 |
-| [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html) | CDC → Iceberg | 외부 사례와 비교, 커밋을 묶을 때의 정합성 문제 |
-| [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html) | MWAA 입수 파이프라인 | 전환 전 구조, MWAA 환경 구성, 스케줄러 기능을 Airflow로 대응시킨 방식 |
-| [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html) | MWAA 입수 파이프라인 | 파싱 비용 분석, 발견한 결함, 개선안과 비용 모델 |
+| [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | Databricks 정책·IaC | 정책 3가지, 관리 단위 전환, 표준 모듈 구조, 운영 중 고친 문제 |
+| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 분배·API 호출·지연 측정 커넥터의 설계와 회고 |
+| [쿠버네티스 위 Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) | 이벤트 기반 파이프라인 | 클러스터 구성, 배포 방식, 오픈소스 패치의 이유 |
+| [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) | CDC → Iceberg | 적재가 느려진 원인 분석 |
+| [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | CDC → Iceberg | 바꾼 적재 구조의 성과와 회고 |
+| [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html) | CDC → Iceberg | 공개된 외부 사례와 비교한 회고 |
+| [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html) | MWAA 입수 파이프라인 | 전환 과정과 MWAA 구성 |
+| [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html) | MWAA 입수 파이프라인 | 대상이 늘며 생긴 부하의 분석과 회고 |
 
 </div>
 
