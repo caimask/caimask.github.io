@@ -6,16 +6,28 @@ icon: "fa-folder-open"
 ---
 
 <!-- 자리표시자: [대괄호] 안을 실제 정보로 바꿔 주세요. -->
-**[이름] · 데이터 엔지니어 · [N]년차** · CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 직접 설계·개발하고 운영했습니다. 경력과 연락처는 [About](/about/)에 있습니다.
+**[이름] · 데이터 엔지니어 · [N]년차** · CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 직접 설계·개발하고 운영했고, Databricks의 데이터 공간·권한 정책을 설계해 IaC로 운영하고 있습니다. 경력과 연락처는 [About](/about/)에 있습니다.
 
 데이터 파이프라인을 설계·개발하고 운영해 온 기록입니다. 직접 만든 시스템이 어디서 한계에 부딪혔는지 원인을 짚고, 구조를 바꾸거나 개선 순서를 세운 사례를 한 페이지씩 정리했습니다. 각 사례 끝에서 원인 분석과 코드 수준의 검토를 담은 상세 문서로 이어집니다.
 
-기술: Kafka · Kafka Connect · Debezium · Apache Iceberg · Spark · Airflow · Kubernetes · Helm · Terraform · AWS(S3, Glue, Glue Catalog, EKS, MWAA)
+기술: Databricks(Unity Catalog) · Kafka · Kafka Connect · Debezium · Apache Iceberg · Spark · Airflow · Kubernetes · Helm · Terraform · Terragrunt · AWS(S3, Glue, Glue Catalog, EKS, MWAA)
 {: .meta}
 
 ## 사례 {#cases}
 
 <div class="steps" markdown="1">
+
+<div class="step" markdown="1">
+
+<span class="when">Databricks · Unity Catalog · Terraform · Terragrunt</span>
+
+### [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)
+
+데이터 공간과 권한 정책을 직접 제안해 조직 전체의 동의를 얻고, 관리 단위를 조직에서 product로 바꿔 product 하나가 카탈로그·권한·SP 묶음 하나가 되는 표준 모듈로 구현했습니다.
+
+**결과**: product 8개(AWS·GCP 두 account)를 같은 모듈로 운영, 운영 중 드러난 churn·SP 권한·승인 화면 문제를 구조로 해소, 설계 결정 기록 23건
+
+</div>
 
 <div class="step" markdown="1">
 
@@ -61,6 +73,7 @@ Glue job 하나가 스케줄러로 동작하던 입수 파이프라인을 MWAA�
 
 | 문서 | 사례 | 내용 |
 | --- | --- | --- |
+| [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | Databricks 정책·IaC | 카탈로그·관리자·외부 데이터 정책, 조직 → product 관리 단위 전환, product 단위 표준 모듈과 운영 중 고친 churn·권한 문제 |
 | [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 실제 변경만 고르는 분배 기준, 설정 기반 다중 분배와 오류 격리, 트리거의 DLQ, 지연 측정, 회고 E1~E3 |
 | [쿠버네티스 위 Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) | 이벤트 기반 파이프라인 | EKS·Helm 클러스터 구성, 커넥터 배포 CI, Avro Converter·Debezium 패치의 원인과 대가 |
 | [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) | CDC → Iceberg | 커넥터가 느렸던 원인, OCC와 lock, 삭제 방식, 테이블 운영 최적화 |
