@@ -6,9 +6,9 @@ tags: [Databricks, Unity Catalog, Terraform, Terragrunt, Data Governance]
 author: caimask
 ---
 
-Databricks(Unity Catalog)에서 누가 어떤 데이터 공간을 갖고, 누가 무엇을 읽고 바꿀 수 있는지를 정하는 정책을 직접 제안하고 문서로 만들었습니다. 장점을 정리해 조직 전체에 발표했고, 동의를 얻은 뒤 정책대로만 리소스가 만들어지도록 Terraform·Terragrunt로 구현했습니다. 1차 구현 뒤 조직이 쓸 클라우드 환경이 바뀌면서 관리 단위를 product로 바꿔 다시 만들었고, 지금 product 8개가 이 구조로 운영되고 있습니다.
+Databricks(Unity Catalog)에서 누가 어떤 데이터 공간을 갖고, 누가 무엇을 읽고 바꿀 수 있는지를 정하는 정책을 직접 제안하고 문서로 만들었습니다. 장점을 정리해 조직 전체에 발표해 동의를 얻었고, 정책대로만 리소스가 만들어지도록 Terraform·Terragrunt로 구현했습니다. 1차 구현은 정책 문서를 정리하기 전인 2026-02에 시작해 문서화와 함께 진행했습니다. 조직 개편으로 조직 단위 관리의 한계가 드러났고, 조직이 쓸 클라우드 환경이 바뀌어 다시 구현해야 할 때 관리 단위를 product로 바꿨습니다. 1차 카탈로그도 새 구조로 옮겼고, 지금 product 8개가 이 구조로 운영되고 있습니다.
 
-역할: 정책 제안과 문서 3건 작성, 조직 전체 대상 발표로 합의(2026-03), 1차 구현(2026-02 ~ 06), 2차 재설계·구현과 운영(2026-07 ~ 현재)
+역할: 정책 제안, 문서 3건 작성(2026-03)과 조직 전체 대상 발표로 합의, 1차 구현(2026-02 ~ 06, 문서화와 병행), 2차 재설계·구현과 운영(2026-07 ~ 현재)
 {: .meta}
 
 기술: Databricks(AWS·GCP 두 account) · Unity Catalog · Terraform · Terragrunt · GitHub Actions(OIDC)
