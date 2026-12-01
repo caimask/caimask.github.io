@@ -55,7 +55,7 @@ Kafka를 처음 정리했던 2020년 글을, 이후 CDC 이벤트를 Kafka Conne
 |   | 전통적인 메시지 큐 (RabbitMQ 등) | Kafka |
 | --- | --- | --- |
 | 소비 후 메시지 | 확인(ack)하면 삭제 | 보존 기간(`retention.ms`)이나 크기 한도까지 유지 |
-| 여러 소비자 | 메시지를 나눠 가짐 | consumer group마다 처음부터 독립적으로 읽음 |
+| 여러 소비자 | 메시지를 나눠 가짐 | consumer group마다 자기 offset으로 독립적으로 읽음. 새 group의 시작 위치는 `auto.offset.reset`이 정함(기본 `latest`) |
 | 재처리 | 어려움 | offset을 되돌려 다시 읽음 |
 | 순서 | 큐 단위 | 파티션 단위 |
 | 소비 위치 관리 | 브로커가 메시지별로 추적 | 소비자가 offset 하나만 기록 |
@@ -187,10 +187,10 @@ MongoDB CDC 이벤트를 Kafka Connect sink로 Iceberg에 적재하는 커넥터
 
 <div class="table-wrap" markdown="1">
 
-| Kafka 개념 | 실제로 생긴 일 | 정리한 문서 |
+| Kafka 개념 | 실제로 생긴 일, 또는 확인한 조건 | 정리한 문서 |
 | --- | --- | --- |
 | 파티션이 task에 나뉨 (`tasks.max`) | 한 토픽의 파티션이 task 3개에 나뉘어, 같은 Iceberg 테이블에 task들이 동시에 커밋하며 경합 | [커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html#code) |
-| 메시지 키 = 순서와 소속을 정함 | 키가 테이블 id와 다르면 같은 행이 다른 task로 가서 upsert 중복 | [토스 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html#issues) |
+| 메시지 키 = 순서와 소속을 정함 | 외부 사례(토스)에서는 키가 테이블 id와 달라 같은 행이 다른 task로 가며 upsert 중복이 생겼음. 제 커넥터는 문서 `_id`를 키로 써서 이 조건을 이미 만족했음 | [토스 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html#issues) |
 | offset 커밋 시점 = 전달 보장 | 타임스탬프가 역전되면 아직 S3에 올리지 않은 record의 offset까지 커밋되어, 장애 시 누락 가능 | [Buffer Writer 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
 | record 타임스탬프 | 타임스탬프 기준으로 파일을 나누자 지연 도착 이벤트가 이미 처리된 윈도우에 쓰임 | [Buffer Writer 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
 

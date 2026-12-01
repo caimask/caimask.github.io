@@ -12,7 +12,7 @@ Kafka Connect upsert 커넥터의 커밋 경합을 피하려고 제가 설계·�
 작성 2026-10-15 · 역할: buffer sink 커넥터와 Spark 배치(`batch-writer`) 설계·개발, 커넥터 구조에서의 전환(2024-04 ~ 06), 적재 시스템 일몰(2024-12) · Parquet 1.13.1 · PySpark 3.5.0 · Kyuubi
 {: .meta}
 
-이 글을 한 페이지로 요약한 사례: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
+작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
 {: .meta}
 
 <div class="summary" markdown="1">
@@ -452,10 +452,12 @@ WHEN NOT MATCHED AND s.__op != 'delete' THEN INSERT …
 
 ### S3: 순서 값 인코딩
 
-```java
+```python
 # Python (레코드 변환)
 row['__source_ts_ms_ord'] = int(source.ts_ms) * 1_000_000 + int(source.ord)
+```
 
+```java
 // Java (이벤트 변환기)
 sourceTsMsOrd = sourceTsMs * 1_000_000L + sourceOrd;   // 약 1.8e18, long 범위 이내
 ```

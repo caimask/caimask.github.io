@@ -10,7 +10,7 @@ author: caimask
 작성 2026-10-23 · 역할 입수 라이브러리와 Glue 스케줄러 설계·개발, MWAA 환경 구성과 DAG 전환(2022-10), Glue 4.0 전환(2024-08 ~ 09), 직접 운영(~2024-09) · Airflow 2.2.2(MWAA) · AWS Glue 2.0 → 4.0 · Terraform
 {: .meta}
 
-이 글을 한 페이지로 요약한 사례: [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline)
+작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline)
 {: .meta}
 
 <div class="summary" markdown="1">

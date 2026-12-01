@@ -10,7 +10,7 @@ author: caimask
 작성 2026-10-20 · 역할: 커넥터 설계·개발(2023-08 ~), buffer + 배치 구조로 전환(2024-04 ~ 06), 적재 시스템 일몰(2024-12) · 원문 2025-09-10 · 토스증권 Realtime Data Team · 연관: 커밋 경합 리뷰 · Buffer Writer 배치 적재 리뷰
 {: .meta}
 
-이 글을 한 페이지로 요약한 사례: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
+작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
 {: .meta}
 
 <div class="summary" markdown="1">
@@ -124,7 +124,7 @@ CDC source 커넥터 (Debezium) · 이벤트 변환기
 
 > **주의: 같은 mirror 테이블을 두 토픽에서 씀**
 >
-> major mirror 테이블은 cdc 토픽(cdc upsert 커넥터)과 snapshot 토픽(snapshot upsert 커넥터) 양쪽에서 씁니다. 기존 구성에서는 커넥터마다 따로 커밋해서 순서 문제만 있었습니다. 하지만 coordinator 방식에서 두 토픽을 한 커넥터로 합치면, 같은 id가 다른 Worker를 거쳐 같은 커밋에 들어가 **이슈 1과 똑같은 중복**이 생깁니다. 토픽이 달라도 같은 테이블에 쓰면 이슈 1에 해당합니다.
+> major mirror 테이블은 cdc 토픽(cdc upsert 커넥터)과 snapshot 토픽(snapshot upsert 커넥터) 양쪽에서 씁니다. 기존 구성에서는 커넥터마다 따로 커밋해서 같은 커밋 안의 중복은 생기지 않았습니다. 하지만 두 커넥터 사이의 순서는 보장되지 않아, 늦게 반영된 snapshot 값이 더 최신의 CDC 변경을 덮을 수 있는 정합성 위험이 있었습니다. 하지만 coordinator 방식에서 두 토픽을 한 커넥터로 합치면, 같은 id가 다른 Worker를 거쳐 같은 커밋에 들어가 **이슈 1과 똑같은 중복**이 생깁니다. 토픽이 달라도 같은 테이블에 쓰면 이슈 1에 해당합니다.
 {: .callout .warn}
 
 </div>

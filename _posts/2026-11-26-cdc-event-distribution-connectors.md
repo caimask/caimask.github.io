@@ -10,7 +10,7 @@ author: caimask
 작성 2026-11-26 · 역할: 세 커넥터 모두 직접 설계·개발 · 분배 커넥터 2024-01 ~ 2025-09, 정합성 보정 트리거 2024-01 ~ 2025-09, 콘텐츠 보강 트리거 2024-04 ~ 2025-09, 지연 측정 커넥터 2025-06 ~ · Kafka Connect(Confluent Platform 7.2.6) · Debezium MongoDB 2.0.1
 {: .meta}
 
-이 글을 포함하는 사례: [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
+작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 {: .meta}
 
 <div class="summary" markdown="1">
@@ -19,7 +19,7 @@ author: caimask
 
 1. **분배 커넥터**는 CDC 토픽에서 "실제로 바뀐" 생성·수정만 골라, 하류마다 정한 테이블과 키 기준으로 용도별 토픽에 다시 발행합니다. 분배 대상은 설정 몇 줄로 늘리고, 한 분배의 설정 오류가 다른 분배를 막지 않게 했습니다.
 2. **트리거 2종**은 분배된 토픽을 소비해 내부 gRPC API를 레코드마다 호출합니다. 호출 실패는 처음에는 로그만 남기고 넘겼고, 2025-01부터 DLQ 토픽에 남겨 다시 처리할 수 있게 바꿨습니다.
-3. **지연 측정 커넥터**는 원본 DB 변경 시각과 Debezium 처리 시각에서 Kafka 기록까지 걸린 시간을, 파티션·DB별 10분 구간으로 집계해 CloudWatch Logs에 남깁니다.
+3. **지연 측정 커넥터**는 원본 DB 변경 시각과 Debezium 처리 시각에서 Kafka 레코드 시각까지 걸린 시간을, 파티션·DB별 10분 구간으로 집계해 CloudWatch Logs에 남깁니다.
 4. **회고**: 분배 커넥터는 비동기 발행이 끝났는지 확인하지 않고 offset을 커밋하게 둘 수 있는 구조였고(E1), 트리거는 API 실패만 DLQ로 보내고 키 변환 실패에서는 task가 멈췄습니다(E2). 둘 다 이 글을 쓰며 찾았고 적용하지 않았습니다.
 
 </div>
@@ -202,8 +202,8 @@ put(records):
 
 | 지표 | 계산 | 보는 것 |
 | --- | --- | --- |
-| 원본 기준 지연 | Kafka 레코드 timestamp − `source.ts_ms` (원본 DB 변경 시각) | 원본 변경에서 Kafka 기록까지 전체 |
-| Debezium 기준 지연 | Kafka 레코드 timestamp − `ts_ms` (Debezium 처리 시각) | Debezium이 이벤트를 만든 뒤 Kafka 기록까지 |
+| 원본 기준 지연 | Kafka 레코드 timestamp − `source.ts_ms` (원본 DB 변경 시각) | 원본 변경부터 Kafka 레코드가 만들어지기까지 (브로커 전송 제외, 아래 참고) |
+| Debezium 기준 지연 | Kafka 레코드 timestamp − `ts_ms` (Debezium 처리 시각) | Debezium이 이벤트를 만든 뒤 Kafka 레코드가 만들어지기까지 (같은 worker 안의 대기) |
 
 </div>
 

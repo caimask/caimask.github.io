@@ -10,7 +10,7 @@ MySQL에 등록된 로그 설정 한 row마다 수집(intake) DAG 하나를 만�
 작성 2026-10-22 · 역할 DAG 생성 코드 설계·개발, 이후 자기 검토 · 대상 설정 기반 동적 DAG 생성 코드(intake) · Airflow 2.2.2 (MWAA) · AWS Glue 4.0 · 규모 약 300 DAG
 {: .meta}
 
-이 글은 [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) 사례의 하위 이슈입니다. 전환 배경과 MWAA 구성은 [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html)에 정리했습니다.
+작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline). 이 글은 그 사례의 하위 이슈입니다. 전환 배경과 MWAA 구성은 [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html)에 정리했습니다.
 {: .meta}
 
 <div class="summary" markdown="1">
@@ -227,7 +227,7 @@ for item in items:
 ### ④ 설정은 캐시에서 읽고, 장애 시 마지막 캐시로 버티기
 
 ```python
-CACHE = Path(__file__).parent / "configs" / "source_config.json"
+CACHE = Path(tempfile.gettempdir()) / "intake" / "source_config.json"   # DAG 폴더 밖
 
 def load_source_config():
     try:
@@ -240,7 +240,8 @@ def load_source_config():
         return json.loads(CACHE.read_text()) if CACHE.exists() else []
 ```
 
-- MWAA에서는 DAG 폴더가 S3에서 각 노드의 로컬 디스크로 동기화됩니다. 여기에 쓴 캐시는 스케줄러와 워커가 따로 가지며, 노드가 바뀌면 사라집니다. 노드끼리 같은 캐시를 봐야 하면 S3에 두는 방식을 검토해야 합니다.
+- 캐시는 DAG 폴더 밖에 둡니다. MWAA에서는 DAG 폴더가 S3에서 각 노드의 로컬 디스크로 동기화되므로, 그 안에 쓴 파일은 동기화 때 덮이거나 지워질 수 있고, 파일 변경이 재파싱을 부를 수도 있습니다.
+- 로컬 캐시는 스케줄러와 워커가 따로 가지며, 노드가 바뀌면 사라집니다. 노드끼리 같은 캐시를 봐야 하거나 새 노드의 첫 파싱부터 버텨야 하면 S3에 두는 방식을 검토해야 합니다.
 - 4장의 "DB 장애 시 전체 소실" 문제도 이 수정으로 함께 해결됩니다.
 - 캐시에서 읽으면 `created_at`이 문자열이므로, `start_date` 계산 전에 `pendulum.parse()`로 변환합니다.
 - 더 나아가면 파싱 경로에서 MySQL을 아예 빼고, 별도의 동기화 DAG가 10분마다 설정을 JSON으로 내보내게 합니다. 이때 스케줄러와 워커가 분리된 환경(Celery, Kubernetes)이라면 JSON을 **모든 노드가 같이 보는 위치**에 써야 합니다. MWAA라면 DAG 폴더의 원본인 S3 버킷입니다. 파일은 임시 파일에 쓰고 `os.replace`로 바꿔, 반쯤 쓰인 파일을 읽는 일이 없게 합니다.

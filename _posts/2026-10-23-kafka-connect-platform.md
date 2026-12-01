@@ -10,7 +10,7 @@ author: caimask
 작성 2026-10-23 · 역할: Helm chart 구성, 이미지 재빌드 구조 설계, 커넥터 배포 CI, 오픈소스 패치(Avro Converter, Debezium MongoDB 커넥터)(2023-08 ~ 2025-10) · Confluent Platform 7.2.6 · Debezium 2.0.1
 {: .meta}
 
-이 글을 포함하는 사례: [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
+작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 {: .meta}
 
 <div class="summary" markdown="1">
