@@ -15,13 +15,13 @@ icon: "fa-folder-open"
 | 분야 | 기술 | 대표 사례 |
 | --- | --- | --- |
 | 데이터 플랫폼·거버넌스 | Databricks(Unity Catalog) · Terraform · Terragrunt | 권한 정책을 제안해 조직 합의를 얻고 product 8개를 표준 모듈로 운영 |
-| 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | CDC 이벤트 하나를 여러 하류가 소비하는 구조, 커넥터 개발과 오픈소스 패치 |
+| 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | CDC 이벤트 하나를 여러 서비스가 각자 소비하는 구조, 커넥터 개발과 오픈소스 패치 |
 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · S3 | 적재가 느려진 원인을 찾아 적재 구조를 바꿈 |
-| 워크플로 | Airflow(AWS MWAA) | 스케줄러 job을 MWAA로 옮겨 대상 단위로 실행·재시도·재처리 |
+| 워크플로 | Airflow(AWS MWAA) | 스케줄러 job을 MWAA로 옮겨 입수 대상(테이블·로그)마다 따로 실행·재시도·재처리 |
 
 </div>
 
-사례마다 무엇을 했고 어떤 판단을 했는지를 한 페이지로 정리했습니다. 모든 작업은 진행 과정과 회고까지 [작업 기록](#docs)으로 남깁니다.
+사례마다 무엇을 했고 어떤 판단을 했는지를 한 페이지로 정리했습니다. 작업마다 진행 과정과 회고를 따로 [작업 기록](#docs)으로 정리했습니다.
 
 ## 사례 {#cases}
 
@@ -33,9 +33,9 @@ icon: "fa-folder-open"
 
 ### [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)
 
-데이터 공간과 권한 정책을 직접 제안해 조직 전체의 동의를 얻고, 관리 단위를 조직에서 product로 바꿔 product 하나가 카탈로그·권한·SP 묶음 하나가 되는 표준 모듈로 구현했습니다.
+데이터 공간과 권한 정책을 직접 제안해 조직 전체의 동의를 얻고, 관리 단위를 조직에서 product로 바꿨습니다. product 하나를 추가하면 데이터 공간, 접근 권한, 실행용 서비스 계정이 한 번에 같은 구조로 만들어지도록 표준 모듈로 구현했고, 설계 결정 23건은 각각 이유와 함께 기록했습니다.
 
-**결과**: product 8개(AWS·GCP 두 account)를 같은 모듈로 운영. 변경할 때마다 무관한 리소스가 함께 바뀌던 문제, 서비스 계정 권한이 그룹 변경에 흔들리던 문제, 승인 화면에 그룹이 안 보이던 문제를 구조로 해소. 설계 결정 기록 23건
+**결과**: product 8개(AWS·GCP 두 account)를 같은 모듈로 운영. 변경할 때마다 무관한 리소스가 함께 바뀌던 문제, 그룹을 바꿀 때 서비스 계정 권한까지 함께 바뀌던 문제, 승인 화면에 그룹이 안 보이던 문제를 구조로 해소
 
 </div>
 
@@ -45,9 +45,9 @@ icon: "fa-folder-open"
 
 ### [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 
-원본 DB 변경을 Debezium으로 Kafka에 발행하고, 하나의 CDC 토픽을 데이터 레이크 적재·내부 API 호출·외부 발행·지연 측정이 각자 소비하는 구조를 만들었습니다. 하류 연동은 모두 Kafka Connect 플러그인으로 개발해 EKS 위 클러스터에서 운영했습니다.
+원본 DB 변경을 Debezium으로 Kafka에 발행하고, 하나의 CDC 토픽을 데이터 레이크 적재·내부 API 호출·외부 발행·지연 측정 커넥터가 각자 소비하는 구조를 만들었습니다. 후속 시스템 연동은 모두 Kafka Connect 플러그인으로 개발해 EKS 위 클러스터에서 운영했습니다.
 
-**판단**: 하류 연동을 Kafka Connect 플러그인으로 통일, 실제로 바뀐 변경만 골라 용도별로 분배, 외부 API 호출 실패는 별도 토픽(DLQ)으로 격리, 설정으로 안 풀리는 문제는 오픈소스(Avro Converter·Debezium) 코드를 직접 수정
+**판단**: 후속 시스템 연동을 Kafka Connect 플러그인으로 통일, 값이 실제로 바뀐 이벤트만 골라 용도별로 분배, 외부 API 호출 실패는 별도 토픽(DLQ)으로 격리, 설정으로 안 풀리는 문제는 오픈소스(Avro Converter·Debezium) 코드를 직접 수정
 
 </div>
 
@@ -59,7 +59,7 @@ icon: "fa-folder-open"
 
 원본 DB(DocumentDB, 이후 MongoDB Atlas)의 CDC 이벤트를 Iceberg에 적재하는 Kafka Connect sink를 만들어 운영했습니다. 커밋 경쟁으로 느려지자 원인을 짚어 buffer + Spark 배치 구조로 바꿨습니다.
 
-**결과**: 한 테이블에 동시에 커밋하던 writer 8개 → 1개, 커밋 몇 초마다 → 10분에 2~3회, 행마다 생기던 삭제 표시 파일(equality delete) 없앰
+**결과**: 한 테이블에 동시에 커밋하던 writer 8개 → 1개, 커밋 몇 초마다 → 10분에 2~3회, 변경마다 따로 쌓이던 삭제용 파일 없앰
 
 </div>
 
@@ -104,9 +104,9 @@ Glue job 하나가 스케줄러로 동작하던 입수 파이프라인을 MWAA�
 
 | 글 | 다룬 내용 | 사례와의 연결 |
 | --- | --- | --- |
-| [Logstash로 MySQL 데이터를 Kafka로 보내기](/2020/08/06/post-logstash.html) | 쿼리 기반 수집의 한계, 로그 기반 CDC와 비교 | 수집을 CDC로 바꾸면 어려움이 하류의 upsert 반영으로 옮겨 감 |
+| [Logstash로 MySQL 데이터를 Kafka로 보내기](/2020/08/06/post-logstash.html) | 쿼리 기반 수집의 한계, 로그 기반 CDC와 비교 | 수집을 CDC로 바꾸면 어려움이 다운스트림의 upsert 반영으로 옮겨 감 |
 | [Apache Kafka](/2020/08/20/post-kafka.html) | 파티션·키·순서, offset 커밋과 전달 보장, KRaft | 키 설계와 offset 커밋 시점이 적재 정합성을 정함 |
-| [Apache Flink](/2020/09/02/post-flink.html) | 상태와 체크포인트, event time과 watermark, 2단계 커밋 | 단일 committer 구조의 기준 |
+| [Apache Flink](/2020/09/02/post-flink.html) | 상태와 체크포인트, event time과 watermark, 2단계 커밋 | 단일 committer 구조의 참고 모델 |
 | [Apache ZooKeeper](/2020/09/19/post-zookeeper.html) | 과반수, leader 선출과 분산 lock | lock 기반 조율과 Iceberg OCC 커밋의 차이 |
 | [Column-oriented Database](/2020/08/27/post-column-db.html) | 컬럼 저장의 장점과 대가, Parquet 구조 | 작은 파일, 삭제 파일, 컴팩션 문제의 뿌리 |
 | [AWS VPC](/2020/08/05/post-aws-vpc.html) | Multi-AZ 재설계, endpoint, 저장소 이중화 | S3 데이터 레이크의 네트워크 비용 |
