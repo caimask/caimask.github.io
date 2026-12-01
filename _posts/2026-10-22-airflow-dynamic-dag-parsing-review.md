@@ -78,7 +78,7 @@ DAG 파일은 정의 파일이 아니라 **실행되는 파이썬 코드**입니
 | 시점 | 누가 | 빈도 |
 | --- | --- | --- |
 | 주기적 파싱 | 스케줄러의 DAG processor | 각 파일을 `min_file_process_interval` 간격으로 (기본 30초, 이 환경은 300초로 설정) |
-| 태스크 실행 | 워커 | **태스크 인스턴스 하나가 시작될 때마다** 그 DAG 파일 전체를 다시 실행 |
+| 태스크 실행 | 워커 | **태스크 인스턴스 하나가 시작될 때마다** 그 DAG 파일 전체를 다시 실행. 태스크를 감독하는 프로세스와 실제로 실행하는 프로세스가 각각 파일을 읽을 수 있어, 태스크 하나에 1회 이상 |
 | 수동 명령 | `airflow dags list`, `airflow tasks test` 등 | 실행할 때마다 |
 
 </div>
@@ -131,7 +131,8 @@ Airflow는 UTC 기준으로 동작하므로 `get_schedule()`은 현지 시간 �
 스케줄러:  300초마다 × (SSM 1 + MySQL 1 + pool 조회·생성 N + DAG 생성 N)
 워커:      DAG 1회 실행에서 실제로 도는 태스크 7개 안팎 × 같은 비용
            → N=300이면 DAG 한 번 돌 때 DAG 객체 약 2,100개를 만들고 ensure_pool을 약 2,100번 호출
-           → DAG 300개가 하루 한 번씩 돈다고 하면 워커 쪽에서만 하루 약 63만 번
+           → DAG 300개가 하루 한 번씩 돈다고 하면 워커 쪽에서만 하루 최소 약 63만 번
+             (태스크 하나에 파일을 1회 읽는다고 본 값)
 ```
 
 설정이 늘어날수록 부하가 선형으로 커지는 직접적인 원인은 `create_dag()` 안의 외부 호출, 그중에서도 DAG마다 메타 DB를 조회·쓰기 하는 `ensure_pool`입니다. 개선 전후는 다음 명령으로 비교할 수 있습니다.
@@ -268,14 +269,14 @@ CREATE INDEX idx_source_registry_latest ON source_registry (domain, source, data
 
 ### 당장 장애를 막는 임시 조치
 
-구조를 고치기 전에 DAG이 사라지는 것부터 막아야 한다면 설정을 조정합니다. 설정 변경이 늦게 반영되는 것을 감수하는 조치입니다. `min_file_process_interval`은 이미 300초로 쓰고 있었고, 나머지 값은 적용하지 않았습니다.
+구조를 고치기 전에 DAG이 사라지는 것부터 막아야 한다면 설정을 조정합니다. 설정 변경이 늦게 반영되는 것을 감수하는 조치입니다. `min_file_process_interval`(300초)과 `dag_file_processor_timeout`(240초)은 이미 쓰고 있던 값이고, 나머지 값은 적용하지 않았습니다. `dag_file_processor_timeout`은 파일 하나의 import 한도인 `dagbag_import_timeout`보다 커야 하므로 그대로 둡니다.
 
 ```ini
 [core]
 dagbag_import_timeout = 120        # import 실패로 DAG이 사라지는 것 방지
 [scheduler]                        # Airflow 3에서는 [dag_processor]
 min_file_process_interval = 300   # 이미 적용된 값
-dag_file_processor_timeout = 180
+dag_file_processor_timeout = 240   # 이미 적용된 값. dagbag_import_timeout보다 커야 함
 parsing_processes = 4
 ```
 

@@ -76,7 +76,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 | 커밋 빈도 | 몇 초마다 | <span class="pill ok">10분마다</span> 테이블당 2~3회 |
 | 삭제 방식 | equality delete | <span class="pill ok">없음</span> log는 append, mirror는 CoW `MERGE` |
 | 재처리 멱등성 | upsert에 의존 | <span class="pill ok">양호</span> 파일명 고정 + OVERWRITE, log는 파티션 단위 덮어쓰기 |
-| 반영 지연 | 수 초 | <span class="pill warn">최대 15~25분</span> 윈도우 10분 + 대기 5분 + 실행 시간. 윈도우 처음에 들어온 이벤트 기준이고, 윈도우 끝에 들어온 이벤트는 대기 5분 + 실행 시간. 처음 목표는 이벤트 기반 실시간 반영이었지만, 모든 변경을 실시간으로 mirror 스냅샷에 반영하기는 어렵다고 판단해 내부적으로 다시 정한 수준 |
+| 반영 지연 | 수 초 | <span class="pill warn">최대 15~25분</span> 윈도우 10분 + 대기 5분 + 실행 시간. 모든 파티션에 이벤트가 꾸준히 들어와 버퍼 파일이 제때 닫힌다는 전제입니다(유입이 끊긴 파티션은 B1처럼 파일이 닫히지 않아 지연이 아니라 누락이 됩니다). 윈도우 처음에 들어온 이벤트 기준이고, 윈도우 끝에 들어온 이벤트는 대기 5분 + 실행 시간. 처음 목표는 이벤트 기반 실시간 반영이었지만, 모든 변경을 실시간으로 mirror 스냅샷에 반영하기는 어렵다고 판단해 내부적으로 다시 정한 수준 |
 | 데이터 완전성 | offset 커밋으로 보장 | <span class="pill bad">취약</span> 윈도우 완료를 현재 시각만으로 판단 (3장) |
 | 운영 구성요소 | 커넥터 1종 | <span class="pill warn">증가</span> 커넥터, S3 버퍼, CronJob, Kyuubi, checkpoint 파일 |
 
@@ -191,7 +191,7 @@ buffer task (`close()`)
 운영 커넥터 설정 (`buffer-sink`)
 {: .where}
 
-커넥터를 오래 멈춰 컨슈머 그룹 offset이 만료되거나(기본 보존 7일), 커넥터 이름을 바꿔 새 그룹이 되면 그 사이 데이터를 건너뜁니다.
+커넥터를 지우거나 worker를 모두 내려 컨슈머 그룹이 빈 상태로 오래 두면 offset이 만료되거나(그룹이 빈 뒤부터 기본 보존 7일. 일시 정지(pause) 중에는 그룹이 유지되어 만료되지 않음), 커넥터 이름을 바꿔 새 그룹이 되면 그 사이 데이터를 건너뜁니다.
 
 **개선 방향** 버퍼는 원본 보존 계층이므로 `earliest`로 바꾸는 것이 맞다고 판단했습니다. **상태** 미적용.
 
