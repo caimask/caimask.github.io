@@ -5,15 +5,17 @@ tags: [Iceberg, Kafka Connect]
 author: caimask
 ---
 
-원본 DB(처음 AWS DocumentDB, 이후 MongoDB Atlas)의 CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한 Sink Connector가 왜 느렸는지 돌아본 문서입니다. 당시 세웠던 "Iceberg도 이제 row lock으로 처리된다"는 가정이 맞았는지, 대용량 데이터를 빠르게 적재하려면 어떤 구조가 맞는지를 함께 정리했습니다. 커넥터를 고치는 대신 2024-04 ~ 06에 buffer sink 커넥터 + Spark 배치 구조로 전환했고, 적재 시스템 전체는 2024-12에 조직 결정에 따라 일몰했습니다. 이 문서는 일몰 후 2026-10에 다시 쓴 회고입니다. 전환한 구조는 [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에서 다룹니다.
+CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한 Sink Connector가 왜 느렸는지 돌아본 회고입니다.
 
-역할: 커넥터 설계·개발(2023-08 ~), buffer + Spark 배치 구조로 전환(2024-04 ~ 06), 적재 시스템 일몰(2024-12)
+- **원천**: 원본 DB(처음 AWS DocumentDB, 이후 MongoDB Atlas)의 CDC 이벤트
+- **다룬 것**: "Iceberg도 이제 row lock으로 처리된다"는 당시 가정이 맞았는지, 대용량 데이터를 빠르게 적재하려면 어떤 구조가 맞는지
+- **결과**: 커넥터를 고치는 대신 buffer sink 커넥터 + Spark 배치 구조로 전환했습니다. 전환한 구조는 [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에서 다룹니다.
+- **현재**: 적재 시스템은 조직 결정에 따라 일몰했고, 이 글은 일몰 후에 쓴 회고입니다.
+
+작성 2026-10-08 · 보강 2026-10-22 · 기간 2023-08 ~ 2024-12 · 역할: 커넥터 설계·개발, buffer + Spark 배치 구조로 전환, 적재 시스템 일몰 · Iceberg 1.4.3 · Glue Catalog
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
-{: .meta}
-
-작성 2026-10-08 · 보강 2026-10-22 · Iceberg 1.4.3 · Glue Catalog
 {: .meta}
 
 <div class="summary" markdown="1">
@@ -71,7 +73,7 @@ author: caimask
 > upsert-major(3)와 snapshot(5) 커넥터가 같은 `cdc_mirror_major_*` 테이블에 각자 몇 초 간격으로 커밋했습니다. 커밋 경합이 가장 심했던 지점입니다.
 {: .callout .warn}
 
-적재 대상은 컬렉션 16개, 컬렉션마다 log·mirror 테이블 하나씩(32개)이었습니다. 들어오는 양은 운영 중 버퍼에 남은 한 윈도우(2024-09-09 00:00 ~ 00:10, 10분) 표본에서 10분에 약 43만 건, 평균 초당 약 720건이었고, 99.6%가 재고 컬렉션 4개의 수정 이벤트였습니다. 표본 하나라 시간대에 따라 달라질 수 있습니다.
+적재 대상은 컬렉션 16개, 컬렉션마다 log·mirror 테이블 하나씩(32개)이었습니다. 들어오는 양은 운영 중 버퍼에 남은 10분 윈도우 하나(자정 시간대) 표본에서 10분에 약 43만 건, 평균 초당 약 720건이었고, 99.6%가 재고 컬렉션 4개의 수정 이벤트였습니다. 표본 하나라 시간대에 따라 달라질 수 있습니다.
 
 ### 성능 문제
 
@@ -98,7 +100,7 @@ author: caimask
 - <span class="pill warn">개선</span> `RuntimeException`을 던지면 task가 FAILED로 멈췄습니다. `errors.retry.timeout`은 converter와 SMT에만 적용되고 `put()`에는 적용되지 않습니다.
 - <span class="pill warn">개선</span> `iceberg-spark-runtime`을 통째로 포함해 jar가 무거웠습니다. Iceberg 1.4.3도 오래된 버전입니다.
 
-상태: 이 항목들은 커넥터에서 고치지 않았습니다. 2024-04 ~ 06에 적재를 buffer + Spark 배치 구조로 옮겼고, 2024-12에 적재 시스템 전체를 일몰했습니다. 그중 반쪽 파일 문제는 전환 후 buffer writer가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
+상태: 이 항목들은 커넥터에서 고치지 않았습니다. 적재를 buffer + Spark 배치 구조로 옮겼고, 이후 적재 시스템 전체를 일몰했습니다. 그중 반쪽 파일 문제는 전환 후 buffer writer가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
 
 ## 2. table lock과 row lock의 실체 {#lock}
 
@@ -285,7 +287,7 @@ mirror 테이블:  v3만 남음 (v1, v2는 같은 커밋 안에서 삭제)
 
 > **공식 Kafka Connect Sink 도입 전 확인**
 >
-> 원본인 Tabular 버전은 upsert 모드를 명시적으로 지원했지만, Apache 버전은 기증 과정에서 upsert가 빠졌고 최신 문서에도 설정 키가 없습니다(2026-10 확인). 그래서 Apache 버전은 append 테이블에만 쓸 수 있습니다. 자세한 차이는 8장에 있습니다.
+> 원본인 Tabular 버전은 upsert 모드를 명시적으로 지원했지만, Apache 버전은 기증 과정에서 upsert가 빠졌고 이 글을 쓸 때의 최신 문서에도 설정 키가 없습니다. 그래서 Apache 버전은 append 테이블에만 쓸 수 있습니다. 자세한 차이는 8장에 있습니다.
 {: .callout .warn}
 
 ### 공식 Kafka Connect Sink 관련 링크
@@ -616,7 +618,7 @@ equality delete 파일(content=2) 수가 data 파일 수에 가깝거나 더 많
 
 ### 직접 구현한 이유
 
-1. **MongoDB 이벤트를 처리할 수 있는 공식 커넥터가 없었습니다.** 원본 이벤트의 `after`는 MongoDB Extended JSON 문자열이고, Kafka 키인 `_id`도 JSON 문자열입니다. getindata와 Tabular 모두 Debezium의 관계형 DB 이벤트 형식을 기준으로 만들어져, 이 형식을 해석하지 못했습니다. Tabular에 Mongo용 SMT가 생긴 것은 자체 커넥터를 운영하던 2024-04입니다.
+1. **MongoDB 이벤트를 처리할 수 있는 공식 커넥터가 없었습니다.** 원본 이벤트의 `after`는 MongoDB Extended JSON 문자열이고, Kafka 키인 `_id`도 JSON 문자열입니다. getindata와 Tabular 모두 Debezium의 관계형 DB 이벤트 형식을 기준으로 만들어져, 이 형식을 해석하지 못했습니다. Tabular에 Mongo용 SMT가 생긴 것은 자체 커넥터를 이미 운영하던 때입니다(아래 연표).
 2. **변환 규칙을 사내 데이터 모델에 맞췄습니다.** REPLACE 구분, 자체 이벤트 모델의 작업 코드, `__updated_fields`/`__removed_fields`, soft delete, snake_case 변환이 그렇습니다. 지금 공식 SMT로도 대부분 만들 수 없습니다. 실제로 이벤트 변환기가 전체 코드의 약 4분의 1로 가장 큽니다.
 3. **upsert가 필요했는데, 공식 커넥터는 아직 초기였습니다.** 당시 Tabular 커넥터는 0.x였습니다. Apache 버전은 지금도 upsert를 지원하지 않습니다.
 4. **참고한 구현이 getindata였습니다.** 그래서 coordinator 없이 `put()`마다 커밋하는 구조도 함께 가져왔습니다. 이 문서에서 다룬 커밋 경합은 공식 커넥터를 쓰지 않아서 생긴 것이라기보다, 제가 **출발점으로 삼은 코드의 커밋 모델**을 그대로 둔 데서 생겼습니다.
@@ -627,7 +629,7 @@ equality delete 파일(content=2) 수가 data 파일 수에 가깝거나 더 많
 
 <div class="finding" markdown="1">
 
-### <span class="id">R1</span> create 이벤트에도 delete 선행 (2023-11)
+### <span class="id">R1</span> create 이벤트에도 delete 선행
 
 delta writer
 {: .where}
@@ -640,7 +642,7 @@ delta writer
 
 <div class="finding" markdown="1">
 
-### <span class="id">R2</span> 테이블별 병렬 처리 시도 후 원복 (2023-12)
+### <span class="id">R2</span> 테이블별 병렬 처리 시도 후 원복
 
 sink task · 테이블별 write worker (원복으로 삭제됨)
 {: .where}
@@ -801,7 +803,7 @@ log 테이블은 공식 Iceberg Kafka Connect Sink 또는 Flink로 append합니�
 
 > **측정 방법**
 >
-> 7장의 `files`, `snapshots` 메타데이터 쿼리로 delete 파일 비율, 평균 파일 크기, 시간당 커밋 수를 비교할 수 있습니다. 적재 시스템을 2024-12에 일몰해 전환 전후 실측값은 지금 확인할 수 없습니다. 위 표에서 "실측값 없음"인 칸은 같은 구조를 다시 운영할 때 이 쿼리로 먼저 채울 항목입니다.
+> 7장의 `files`, `snapshots` 메타데이터 쿼리로 delete 파일 비율, 평균 파일 크기, 시간당 커밋 수를 비교할 수 있습니다. 적재 시스템을 일몰해 전환 전후 실측값은 지금 확인할 수 없습니다. 위 표에서 "실측값 없음"인 칸은 같은 구조를 다시 운영할 때 이 쿼리로 먼저 채울 항목입니다.
 {: .callout .info}
 
 * * *

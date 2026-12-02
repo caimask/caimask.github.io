@@ -7,7 +7,7 @@ author: caimask
 
 이벤트 기반 데이터 파이프라인의 커넥터들이 도는 Kafka Connect 클러스터를 공용 EKS에 Helm chart로 구성하고, 공식 이미지(`confluentinc/cp-kafka-connect`)를 다시 빌드해 운영한 기록입니다. 클러스터와 배포 구조를 먼저 정리하고, 운영 중 설정으로 풀리지 않아 오픈소스 코드를 직접 고친 세 가지를 문제 → 원인 → 수정 → 대가 순서로 적었습니다.
 
-작성 2026-10-23 · 역할: Helm chart 구성, 이미지 재빌드 구조 설계, 커넥터 배포 CI, 오픈소스 패치(Avro Converter, Debezium MongoDB 커넥터)(2023-08 ~ 2025-10) · Confluent Platform 7.2.6 · Debezium 2.0.1
+작성 2026-10-23 · 기간 2023-08 ~ 2025-10 · 역할: Helm chart 구성, 이미지 재빌드 구조 설계, 커넥터 배포 CI, 오픈소스 패치(Avro Converter, Debezium MongoDB 커넥터) · Confluent Platform 7.2.6 · Debezium 2.0.1
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
@@ -127,7 +127,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 | 커넥터 | `errors.tolerance` | 재시도 후에도 실패하면 |
 | --- | --- | --- |
 | CDC source, 분배, 적재 커넥터 | 기본값(`none`) | task 실패 |
-| 외부 API 호출 커넥터(트리거) | `all` + DLQ 토픽 (2025-01부터) | 레코드를 DLQ로 보내고 다음 레코드 처리 |
+| 외부 API 호출 커넥터(트리거) | `all` + DLQ 토픽 (나중에 추가) | 레코드를 DLQ로 보내고 다음 레코드 처리 |
 
 </div>
 
