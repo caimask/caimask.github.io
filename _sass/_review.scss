@@ -120,18 +120,11 @@ html[data-theme="dark"] {
 .post-content .step ul { margin: 0.2em 0 0.4em; padding-left: 1.2em; }
 .post-content .step li { margin-bottom: 0.25em; }
 .post-content .step .when {
-  display: block;
-  font-size: 0.8em;
-  font-weight: 700;
+  font-size: 0.75em;
+  font-weight: 600;
   color: var(--link);
-  letter-spacing: 0.04em;
-}
-.post-content .step .tech {
-  display: block;
-  font-size: 0.78em;
-  color: var(--meta);
-  line-height: 1.4;
-  margin-top: 0.15em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 /* findings (docs 02, 03) */
