@@ -290,7 +290,7 @@ private boolean internalPosDelete(StructLike key) {
 ```
 
 - **레지스트리는 테이블별로 하나**이고, 키 타입은 테이블의 identifier 필드(`deleteSchema`)로 만듭니다. 스키마가 바뀌어도 identifier 필드가 그대로면 같은 맵을 계속 쓸 수 있습니다. identifier 필드가 바뀌는 변경이면 먼저 커밋한 뒤 교체해야 합니다.
-- **파티션 테이블**(파티션별 delta writer)은 파티션마다 writer가 따로 있습니다. 하지만 레지스트리 키가 id라서 테이블 단위로 하나만 두면 됩니다. 같은 id가 커밋 안에서 다른 파티션으로 옮겨 가도(예: 파티션 시간 컬럼 값 변경) 이전 위치를 position delete로 지울 수 있습니다. 기존 커넥터 코드는 파티션별로 맵이 따로라 이 경우를 놓쳤으므로, 오히려 더 정확해집니다.
+- **파티션 테이블**(파티션별 delta writer)은 파티션마다 writer가 따로 있습니다. 하지만 레지스트리 키가 id라서 테이블 단위로 하나만 두면 됩니다. 같은 id가 커밋 안에서 다른 파티션으로 옮겨 가도(예: 파티션 시간 컬럼 값 변경) 이전 위치를 position delete로 지울 수 있습니다. 단, 파티션 테이블에서 position delete 파일은 같은 파티션의 data 파일에만 적용되므로, 이 delete는 새 파티션이 아니라 **이전 위치가 속한 파티션의 delete writer**로 써야 합니다. 그렇게 라우팅하면, 파티션별로 맵이 따로라 이 경우를 놓친 기존 커넥터 코드보다 더 정확해집니다.
 - 이전 writer가 닫은 파일을 가리키는 position delete도 유효합니다. 같은 커밋에 들어가면 sequence number가 같아서 "같거나 작은" 규칙에 맞습니다.
 
 ### 함께 정리할 것
