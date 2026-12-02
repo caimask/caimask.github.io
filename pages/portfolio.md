@@ -39,7 +39,8 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">2026-02 ~ 현재 · Databricks · Unity Catalog · Terraform · Terragrunt</span>
+<span class="when">2026-02 ~ 현재</span>
+<span class="tech">Databricks · Unity Catalog · Terraform · Terragrunt</span>
 
 ### [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)
 
@@ -51,7 +52,8 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">2023-08 ~ 2025-10 · Kafka · Kafka Connect · Debezium · Kubernetes</span>
+<span class="when">2023-08 ~ 2025-10</span>
+<span class="tech">Kafka · Kafka Connect · Debezium · Kubernetes</span>
 
 ### [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 
@@ -63,7 +65,8 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">2023-08 ~ 2024-12 · Kafka Connect · Iceberg · Spark</span>
+<span class="when">2023-08 ~ 2024-12</span>
+<span class="tech">Kafka Connect · Iceberg · Spark</span>
 
 ### [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
 
@@ -76,7 +79,8 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">2022-10 ~ 2024-09 · MWAA · AWS Glue · Terraform</span>
+<span class="when">2022-10 ~ 2024-09</span>
+<span class="tech">MWAA · AWS Glue · Terraform</span>
 
 ### [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline)
 
@@ -97,7 +101,8 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">2026-10 ~ 현재 · Python · Databricks · Lakeview · 데이터 분석</span>
+<span class="when">2026-10 ~ 현재</span>
+<span class="tech">Python · Databricks · Lakeview · 데이터 분석</span>
 
 ### [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact)
 
