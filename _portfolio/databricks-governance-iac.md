@@ -58,7 +58,7 @@ Databricks(Unity Catalog)의 데이터 공간·권한 정책을 제안하고, �
 | --- | --- | --- |
 | product 단위 표준 모듈 | product 8개(AWS 2, GCP 6)를 같은 모듈로 배포. 입력은 신청서 항목과 1:1, 하나의 코드 트리로 두 account 관리 | <span class="pill ok">운영 중</span> |
 | product 적용 작업 시간 | 리소스별·워크스페이스별·법인별로 나뉜 설정값을 하나하나 직접 쓰던 방식은 적용·배포·검증까지 30분 ~ 2시간. 확정된 정책에 맞춘 간소화된 입력으로 5 ~ 10분 | <span class="pill ok">단축</span> |
-| 한 번에 관리하는 리소스 | 리소스별로 나뉜 코드에서는 리소스 하나와 그 권한·연결 설정까지 약 5개씩 다뤘지만, 지금은 product 하나로 약 60개를 한 번에 관리. 제공된 리소스 안에서는 사용자가 직접 관리(self-management) | <span class="pill ok">통합</span> |
+| 한 번에 관리하는 리소스 | product 하나에 필요한 리소스 약 60개(데이터 공간·권한·관리용 SP·컴퓨트 등)를 모듈 하나로 함께 관리. 이전에는 리소스별로 코드가 나뉘어 리소스마다 따로 작성. 제공된 리소스 안에서는 사용자가 직접 관리(self-management) | <span class="pill ok">통합</span> |
 | 1차 구현 카탈로그 | 2차 구조로 이관 | <span class="pill ok">완료</span> |
 | 무관한 리소스 변경(churn) | workspace ID 조회 경로를 바꾼 뒤 plan에서 사라짐 | <span class="pill ok">해소</span> |
 | 접근 요청 승인 | 담당자를 그룹 멤버이자 관리자로 등록해, account 관리자 없이 담당자가 직접 승인 | <span class="pill ok">해소</span> |

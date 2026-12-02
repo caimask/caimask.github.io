@@ -64,7 +64,7 @@ CDC 이벤트를 Kafka에서 Apache Iceberg로 적재하는 Kafka Connect sink�
 | equality delete | 레코드마다 | 0. 대신 mirror를 파티션 없는 copy-on-write `MERGE`로 바꿔, 테이블이 커질수록 다시 쓰는 양이 늘어남 | <span class="pill ok">개선</span> 쓰기 증폭과 맞바꿈 |
 | 재처리 | upsert 멱등성에 의존 | 같은 입력이면 같은 파일명 + 파티션 덮어쓰기. 단, mirror `MERGE`는 버전을 비교하지 않아 늦게 온 과거 변경이 최신 상태를 덮을 수 있음 | <span class="pill warn">부분 개선</span> |
 | 원본 보존 | 없음 | S3 버퍼에 Parquet로 보관 | <span class="pill ok">개선</span> |
-| 반영 지연 | 수 초 (경합이 없을 때) | 최대 15~25분 | <span class="pill warn">감수</span> 커밋 경합을 없앤 대가 |
+| 반영 지연 | 커밋 주기는 몇 초. 경합으로 실제 지연이 얼마나 늘었는지는 기록이 없음 | 최대 15~25분 | <span class="pill warn">감수</span> 커밋 경합을 없앤 대가 |
 | 데이터 완전성 | offset 커밋으로 보장 | 배치가 파일 도착을 확인하지 않고 현재 시각만 보고 윈도우가 끝났다고 판단해, 늦게 도착한 버퍼 파일이 누락될 수 있음 | <span class="pill bad">후퇴</span> 회고에서 찾음, 미해결 |
 
 </div>
