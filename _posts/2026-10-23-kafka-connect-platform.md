@@ -5,7 +5,7 @@ tags: [Kafka Connect, Kubernetes, Helm, Debezium, Docker]
 author: caimask
 ---
 
-이벤트 기반 데이터 파이프라인의 커넥터들이 도는 Kafka Connect 클러스터를 공용 EKS에 Helm chart로 구성하고, 공식 이미지(`confluentinc/cp-kafka-connect`)를 다시 빌드해 운영한 기록입니다. 클러스터와 배포 구조를 먼저 정리하고, 운영 중 설정으로 풀리지 않아 오픈소스 코드를 직접 고친 세 가지를 문제 → 원인 → 수정 → 대가 순서로 적었습니다.
+이벤트 기반 데이터 파이프라인의 커넥터들이 도는 Kafka Connect 클러스터를 공용 EKS에 Helm chart로 구성하고, 공식 이미지(`confluentinc/cp-kafka-connect`)를 다시 빌드해 운영한 기록입니다. 클러스터와 배포 구조를 먼저 정리하고, 운영하면서 설정만으로는 풀리지 않아 오픈소스 코드를 직접 고친 문제 세 가지를 문제 → 원인 → 수정 → 대가 순서로 적었습니다.
 
 작성 2026-10-23 · 기간 2023-08 ~ 2025-10 · 역할: Helm chart 구성, 이미지 재빌드 구조 설계, 커넥터 배포 CI, 오픈소스 패치(Avro Converter, Debezium MongoDB 커넥터) · Confluent Platform 7.2.6 · Debezium 2.0.1
 {: .meta}
@@ -40,7 +40,7 @@ author: caimask
 
 ## 1. 클러스터 구성 {#cluster}
 
-Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisruptionBudget, 설정용 ConfigMap을 Helm chart 하나로 묶었습니다. Confluent의 공개 chart를 바탕으로 init container, log4j ConfigMap, 외부 Secret, PDB를 더했고, 환경마다 values 파일만 달리 둡니다. 클러스터는 둘로 나눠 운영했습니다. 직접 만든 커넥터의 새 jar를 적용하려면 worker를 재시작해야 했기 때문에, 코드가 자주 바뀌는 신규 개발 커넥터와 코드가 안정된 커넥터를 다른 클러스터에 두어 재시작의 영향이 안정된 커넥터로 번지지 않게 했습니다.
+Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisruptionBudget, 설정용 ConfigMap을 Helm chart 하나로 묶었습니다. Confluent의 공개 chart를 바탕으로 init container, log4j ConfigMap, 외부 Secret, PDB를 더했고, 환경마다 values 파일만 달리 둡니다. 클러스터는 둘로 나눠 운영했습니다. 직접 만든 커넥터의 새 jar를 적용하려면 worker를 재시작해야 했습니다. 그래서 코드가 자주 바뀌는 신규 개발 커넥터와 코드가 안정된 커넥터를 다른 클러스터에 두어, 재시작의 영향이 안정된 커넥터로 번지지 않게 했습니다.
 
 ```
 [이미지]  cp-kafka-connect 7.2.6
@@ -72,7 +72,7 @@ Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisru
 
 </div>
 
-이미지와 플러그인을 나눈 이유는 바뀌는 속도가 달라서입니다. 직접 만든 커넥터는 자주 고쳐 배포하지만, 런타임과 그 라이브러리는 거의 바뀌지 않습니다. 커넥터 jar를 이미지에 포함하면 커넥터 하나를 고칠 때마다 공용 이미지를 다시 빌드하고 모든 환경의 이미지 태그를 바꿔야 합니다. 대신 커넥터 jar를 바꾼 뒤에는 worker를 재시작해야 새 jar가 설치됩니다.
+이미지와 플러그인을 나눈 이유는 바뀌는 속도가 달라서입니다. 직접 만든 커넥터는 자주 고쳐 배포하지만, 런타임과 그 라이브러리는 거의 바뀌지 않습니다. 커넥터 jar를 이미지에 포함하면 커넥터 하나를 고칠 때마다 공용 이미지를 다시 빌드하고 모든 환경의 이미지 태그를 바꿔야 합니다. 그 대가로, 커넥터 jar를 바꾼 뒤에는 worker를 재시작해야 새 jar가 설치됩니다.
 
 ## 2. 커넥터 배포 {#deploy}
 
@@ -103,7 +103,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 ## 4. 패치 2: Schema Registry 일시 실패를 재시도로 {#avro-retry}
 
-**발견** Schema Registry에 접근하지 못해 커넥터 task가 `FAILED`로 내려가는 일이 반복됐습니다. 서버가 죽은 것이 아니라, 공용 Schema Registry의 동시 접근 한도 때문에 생기는 일시적인 실패였습니다. 다시 시도하면 성공하는 실패인데 task가 내려가서 사람이 재시작해야 했습니다.
+**발견** Schema Registry에 접근하지 못해 커넥터 task가 `FAILED`로 내려가는 일이 반복됐습니다. 서버가 죽은 것이 아니라 공용 Schema Registry의 동시 접근 한도 때문에 생기는 일시적인 실패라 다시 시도하면 성공했지만, task가 내려가서 사람이 재시작해야 했습니다.
 
 **원인** Kafka Connect 런타임은 converter·transform 단계의 예외를 `RetryWithToleranceOperator`로 감싸 실행합니다. 이때 예외가 `RetriableException`이면 `errors.retry.timeout` 동안 백오프하며 다시 시도하고, 그 밖의 예외는 바로 tolerance 처리(기본값이면 task 실패)로 넘어갑니다. 그런데 Avro Converter는 직렬화 실패(`SerializationException`)를 모두 `DataException`으로 감싸 던지고 있어서, 일시적인 네트워크 실패도 재시도 없이 바로 task 실패로 이어졌습니다.
 
@@ -131,7 +131,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 </div>
 
-`errors.tolerance`는 런타임의 변환·transform 단계에만 적용됩니다. 플러그인 안에서 생기는 실패는 커넥터마다 따로 다뤘습니다. 분배 커넥터는 형태가 다른 레코드를 설정으로 버리고, 트리거는 API 호출 실패를 `ErrantRecordReporter`로 DLQ에 보냅니다. 자세한 내용은 [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html#distributor-failure)에 있습니다.
+`errors.tolerance`는 런타임의 converter·transform 단계에만 적용됩니다. 플러그인 안에서 생기는 실패는 커넥터마다 따로 다뤘습니다. 분배 커넥터는 형태가 다른 레코드를 설정으로 버리고, 트리거는 API 호출 실패를 `ErrantRecordReporter`로 DLQ에 보냅니다. 자세한 내용은 [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html#distributor-failure)에 있습니다.
 
 > **판단과 대가**
 >
@@ -140,7 +140,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 ## 5. 패치 3: Debezium MongoDB 필드 필터 {#debezium-filter}
 
-**배경** MongoDB CDC 이벤트에는 문서 전체가 실려서, 큰 본문 필드가 있는 컬렉션은 메시지가 매우 커졌습니다. 다운스트림 처리에는 그 필드의 값이 아니라 **어떤 필드가 바뀌었는지**만 필요했습니다. Debezium의 `field.exclude.list`로 이 필드를 빼려고 했는데 두 가지가 맞지 않았습니다.
+**배경** MongoDB CDC 이벤트에는 문서 전체가 실려서, 큰 본문 필드가 있는 컬렉션은 메시지가 매우 커졌습니다. 다운스트림 처리에는 그 필드의 값이 아니라 **어떤 필드가 바뀌었는지**만 필요했습니다. Debezium의 `field.exclude.list`로 이 필드를 빼려고 했는데 두 가지 문제가 있었습니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -167,7 +167,7 @@ updatedFields 처리 (custom.empty.updated.fields = true 일 때)
 
 빌드한 jar는 Confluent Hub에서 받은 같은 버전의 zip에 넣어 다시 압축했습니다. 공개 패키지와 형식이 같으므로 설치 방법을 바꿀 필요가 없습니다.
 
-결과적으로 문서 본문에서는 큰 필드가 빠지고, 그 필드가 바뀌었다는 사실은 `updatedFields`에 이름과 빈 값으로 남습니다. 다운스트림은 기존 방식대로 변경 여부를 판단하면서 메시지 크기는 줄었습니다. 옵션으로 만든 것은 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않기 위해서입니다.
+결과적으로 문서 본문에서는 큰 필드가 빠지고, 그 필드가 바뀌었다는 사실은 `updatedFields`에 이름과 빈 값으로 남습니다. 다운스트림은 기존 방식대로 변경 여부를 판단할 수 있고, 메시지 크기는 줄었습니다. 옵션으로 만든 것은 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않기 위해서입니다.
 
 ## 6. 패치를 관리한 방식과 대가 {#patch-cost}
 

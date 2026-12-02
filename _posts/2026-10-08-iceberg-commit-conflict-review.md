@@ -26,10 +26,10 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 2. **row lock은 Iceberg 공통 스펙이 아닙니다**: Databricks가 발표한 row-level concurrency는 Delta Lake 기능입니다. 이 기능도 커밋 직렬화를 없애지 않고, 충돌을 행 단위로 판정해 **실패를 줄여 줄 뿐**입니다. Iceberg v3(deletion vector, row lineage)도 커밋 모델은 그대로입니다.
 3. **커밋을 묶어도 변경 이력은 사라지지 않습니다**: 중간 변경 이력을 잃지 않으려고 커밋을 자주 하도록 설계했지만, 커밋을 자주 해도 한 배치 안의 중간 변경은 mirror 테이블에서 사라졌습니다. 변경 이력은 스냅샷이 아니라 log 테이블의 **행**으로 보존해야 하며, log 테이블은 처음부터 그렇게 설계해 두었습니다.
 4. **처리량과 커밋 빈도는 별개입니다**: 대용량 적재에서 흔히 쓰는 구성은 **병렬 writer + 테이블당 단일 committer + 1~5분 커밋**입니다. 커밋 직렬화가 정하는 것은 데이터가 반영되기까지의 최소 지연이지 처리량이 아닙니다.
-5. **최적화가 감당이 안 됐던 이유**: 파일 수는 커밋 횟수에 비례하므로 커밋을 묶으면 크게 줄어듭니다. 하지만 근본 원인은 **equality delete가 파티션 없는 mirror 테이블 전체에 걸리는 것**이었으므로, bucket 파티션이나 MERGE 구조 전환과 증분 컴팩션 운영이 함께 필요했습니다.
-6. **삭제 방식은 테이블 성격에 맞춰 고릅니다**: equality delete는 쓰기가 빠른 대신 읽기와 컴팩션 비용이 크고, position delete(v3에서는 deletion vector)와 copy-on-write는 쓰기 시점에 비용을 더 냅니다. 제 커넥터는 신규 insert에도 equality delete를 썼고, log 테이블에서는 대부분 불필요한 비용이었습니다.
+5. **최적화가 감당이 안 됐던 이유**: 파일 수는 커밋 횟수에 비례하므로 커밋을 묶으면 크게 줄어듭니다. 하지만 근본 원인은 **equality delete가 파티션 없는 mirror 테이블 전체에 걸리는 것**이었으므로, bucket 파티션 추가나 MERGE 구조로의 전환에 더해 증분 컴팩션 운영이 함께 필요했습니다.
+6. **삭제 방식은 테이블 성격에 맞춰 고릅니다**: equality delete는 쓰기가 빠른 대신 읽기와 컴팩션 비용이 크고, position delete(v3에서는 deletion vector)와 copy-on-write는 쓰기 시점에 비용을 더 냅니다. 제 커넥터는 신규 insert에도 equality delete를 썼고, 이는 log 테이블에서 대부분 불필요한 비용이었습니다.
 7. **직접 구현한 이유는 당시 공식 커넥터의 공백이었습니다**: 2023년 8월에는 MongoDB 이벤트와 사내 이벤트 모델을 처리할 수 있는 공식 커넥터가 없어, getindata 커넥터를 참고해 직접 만들었습니다. 그때 `put()`마다 커밋하는 구조를 함께 가져왔고, 공식 커넥터의 **테이블당 단일 committer**가 빠졌습니다. Apache 공식 커넥터는 지금도 upsert를 지원하지 않습니다.
-8. **실제로 적용한 것은 구조 전환입니다**: 커넥터를 고치는 대신 [buffer sink 커넥터 + Spark 배치 구조](/2026/10/15/buffer-writer-batch-review.html)로 바꿨습니다. 테이블당 커밋 주체는 최대 8개 task에서 배치 job 1개로, 커밋은 몇 초마다에서 10분 윈도우마다 테이블당 1회(새 컬럼이 생기면 1회 추가)로 줄었고, equality delete는 0이 되었습니다. "append 먼저, merge는 나중에" 권장안은 이 전환으로 실현했습니다. bucket 파티션과 증분 컴팩션은 적용하지 않았고, mirror는 deletion vector 대신 copy-on-write `MERGE`로 적재합니다. 그 대가로 반영 지연은 수 초에서 최대 15~25분으로 늘었습니다.
+8. **실제로 적용한 것은 구조 전환입니다**: 커넥터를 고치는 대신 [buffer sink 커넥터 + Spark 배치 구조](/2026/10/15/buffer-writer-batch-review.html)로 바꿨습니다. 테이블당 커밋 주체는 최대 8개 task에서 배치 job 1개로 줄었습니다. 커밋은 몇 초마다에서 10분 윈도우마다 테이블당 1회(새 컬럼이 생기면 1회 추가)로 줄었고, equality delete는 0이 되었습니다. "append 먼저, merge는 나중에" 권장안은 이 전환으로 실현했습니다. bucket 파티션과 증분 컴팩션은 적용하지 않았고, mirror는 deletion vector 대신 copy-on-write `MERGE`로 적재합니다. 그 대가로 반영 지연은 수 초에서 최대 15~25분으로 늘었습니다.
 
 </div>
 
@@ -73,7 +73,7 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 > upsert-major(3)와 snapshot(5) 커넥터가 같은 `cdc_mirror_major_*` 테이블에 각자 몇 초 간격으로 커밋했습니다. 커밋 경합이 가장 심했던 지점입니다.
 {: .callout .warn}
 
-적재 대상은 컬렉션 16개, 컬렉션마다 log·mirror 테이블 하나씩(32개)이었습니다. 들어오는 양은 운영 중 버퍼에 남은 10분 윈도우 하나(자정 시간대) 표본에서 10분에 약 43만 건, 평균 초당 약 720건이었고, 99.6%가 재고 컬렉션 4개의 수정 이벤트였습니다. 표본 하나라 시간대에 따라 달라질 수 있습니다.
+적재 대상은 컬렉션 16개, 컬렉션마다 log·mirror 테이블 하나씩(32개)이었습니다. 운영 중 버퍼에 남아 있던 10분 윈도우 하나(자정 시간대)를 표본으로 보면, 들어오는 양은 10분에 약 43만 건, 평균 초당 약 720건이었고, 99.6%가 재고 컬렉션 4개의 수정 이벤트였습니다. 표본 하나라 시간대에 따라 달라질 수 있습니다.
 
 ### 성능 문제
 
@@ -100,7 +100,7 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 - <span class="pill warn">개선</span> `RuntimeException`을 던지면 task가 FAILED로 멈췄습니다. `errors.retry.timeout`은 converter와 SMT에만 적용되고 `put()`에는 적용되지 않습니다.
 - <span class="pill warn">개선</span> `iceberg-spark-runtime`을 통째로 포함해 jar가 무거웠습니다. Iceberg 1.4.3도 오래된 버전입니다.
 
-상태: 이 항목들은 커넥터에서 고치지 않았습니다. 적재를 buffer + Spark 배치 구조로 옮겼고, 이후 적재 시스템 전체를 일몰했습니다. 그중 반쪽 파일 문제는 전환 후 buffer writer가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
+상태: 이 항목들은 커넥터에서 고치지 않았습니다. 적재를 buffer + Spark 배치 구조로 옮겼고, 이후 적재 시스템 전체를 일몰했습니다. 그중 orphan 파일 문제는 전환 후 buffer writer가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
 
 ## 2. table lock과 row lock의 실체 {#lock}
 
@@ -152,14 +152,14 @@ writer B: [데이터 파일 쓰기]──┴ commit(base=v10 → v11)  실패: �
 
 </div>
 
-일반적인 OCC 설명에서는 "충돌 시 애플리케이션이 재시도를 직접 구현해야 한다"고 하지만, Iceberg는 커밋 재시도를 라이브러리가 대신 해 줍니다. 대신 보호 대상이 테이블 포인터 하나뿐이라, **같은 테이블에 커밋하는 모든 writer가 같은 대상을 두고 다툽니다.** OCC가 피해야 하는 환경으로 꼽는 "많은 트랜잭션이 같은 대상을 짧은 간격으로 다투는 경우"가 바로 제가 만든 커넥터의 상황이었습니다.
+일반적인 OCC 설명에서는 "충돌 시 애플리케이션이 재시도를 직접 구현해야 한다"고 하지만, Iceberg는 커밋 재시도를 라이브러리가 대신 해 줍니다. 대신 보호 대상이 테이블 포인터 하나뿐이라, **같은 테이블에 커밋하는 모든 writer가 같은 대상을 두고 다툽니다.** OCC가 맞지 않는 환경으로 흔히 꼽히는 "많은 트랜잭션이 같은 대상을 짧은 간격으로 다투는 경우"가 바로 제가 만든 커넥터의 상황이었습니다.
 
 ### 그렇다면 결국 table lock 효과가 아닌가
 
 **당시 가정** table lock이 아니라 테이블 단위 커밋 경합이라 해도 결국 table lock과 같은 효과이므로, 이름만 다를 뿐 대응도 같다고 봤습니다.
 {: .q}
 
-**확인한 사실** 결과만 보면 같은 효과가 맞습니다. 커밋 단계만 놓고 보면 테이블 단위 lock과 같은 효과가 납니다. 한 테이블에 동시에 반영될 수 있는 커밋은 하나뿐이고, 나머지는 기다렸다가 다시 해야 합니다. 체감 현상을 "table lock 때문에 느리다"고 표현해도 틀리지 않습니다. 다만 동작 방식이 달라서 대응 방법도 달라집니다.
+**확인한 사실** 커밋 단계만 놓고 보면 결과는 테이블 단위 lock과 같습니다. 한 테이블에 동시에 반영될 수 있는 커밋은 하나뿐이고, 나머지는 기다렸다가 다시 해야 합니다. 체감 현상을 "table lock 때문에 느리다"고 표현해도 틀리지 않습니다. 다만 동작 방식이 달라서 대응 방법도 달라집니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -170,7 +170,7 @@ writer B: [데이터 파일 쓰기]──┴ commit(base=v10 → v11)  실패: �
 | 진 쪽의 행동 | 줄 서서 대기하다가 차례가 오면 바로 커밋 | 최신 메타데이터를 다시 읽고 manifest list·metadata를 새로 써서 재시도 (data 파일과 이미 쓴 manifest는 재사용) |
 | 대기 방식 | 앞 작업이 끝나는 즉시 진행 | 지수 backoff로 정해진 시간만큼 대기 (앞 작업이 끝났어도) |
 | 읽기 | 구현에 따라 막힐 수 있음 | 막히지 않음 |
-| writer가 죽으면 | lock이 남아 정리가 필요할 수 있음 | 남는 것 없음 (고아 파일만) |
+| writer가 죽으면 | lock이 남아 정리가 필요할 수 있음 | 남는 것 없음 (orphan 파일만) |
 
 </div>
 
@@ -197,7 +197,7 @@ writer B: [데이터 파일 쓰기]──┴ commit(base=v10 → v11)  실패: �
 **당시 가정** 커밋을 묶으면 변경 이력이 커밋 단위로만 남아 중간 변경이 사라진다고 봤습니다. 그래서 중간 변경 이력을 잃지 않으려고 커밋을 자주 하도록 설계했습니다.
 {: .q}
 
-**확인한 사실** Iceberg 스냅샷 이력이 커밋 단위로만 남는 것은 맞습니다. 하지만 제가 만든 구조에서는 커밋을 자주 해도 그 이력이 보존되지 않았습니다.
+**확인한 사실** Iceberg 스냅샷 이력이 커밋 단위로만 남는 것은 맞습니다. 하지만 제가 만든 구조에서는 커밋을 자주 해도 중간 변경 이력이 보존되지 않았습니다.
 
 ### 커밋을 자주 해도 배치 안의 중간 변경은 사라졌습니다
 
@@ -214,7 +214,7 @@ mirror 테이블:  v3만 남음 (v1, v2는 같은 커밋 안에서 삭제)
 
 ### 변경 이력은 log 테이블이 행으로 보존합니다
 
-`cdc_log_*`는 키에 `__source_ts_ms_ord`를 넣어 변경 하나하나가 서로 다른 행이 되도록 설계했습니다. 커밋을 1분이든 10분이든으로 묶어도 사라지는 변경이 없고, 스냅샷 만료나 컴팩션과도 무관합니다.
+`cdc_log_*`는 키에 `__source_ts_ms_ord`를 넣어 변경 하나하나가 서로 다른 행이 되도록 설계했습니다. 커밋을 1분 단위로 묶든 10분 단위로 묶든 사라지는 변경이 없고, 스냅샷 만료나 컴팩션과도 무관합니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -234,7 +234,7 @@ mirror 테이블:  v3만 남음 (v1, v2는 같은 커밋 안에서 삭제)
 
 ## 4. Databricks row-level concurrency와 Iceberg의 차이 {#databricks}
 
-**당시 가정** Databricks 발표의 row 단위 동시성 처리를 Iceberg 공통 스펙으로 보고, Iceberg 공식 스펙에서도 테이블 단위 커밋 제약이 풀렸을 것이라는 가정이 있었습니다.
+**당시 가정** Databricks가 발표한 row 단위 동시성 처리를 Iceberg 공통 스펙으로 보고, Iceberg 공식 스펙에서도 테이블 단위 커밋 제약이 풀렸을 것이라고 봤습니다.
 {: .q}
 
 **확인한 사실** Databricks의 row-level concurrency는 **Delta Lake 테이블 기능**입니다(DBR 14.3+, deletion vectors 활성화, 파티션 없는 테이블). 문서에 managed Iceberg 테이블에 적용된다는 내용은 없습니다. 그리고 Delta도 커밋은 테이블당 한 번에 하나입니다. `_delta_log`에 다음 버전 파일을 먼저 만든 쪽이 이깁니다.
@@ -268,8 +268,8 @@ mirror 테이블:  v3만 남음 (v1, v2는 같은 커밋 안에서 삭제)
 ```
 
 - 커밋 한 번에 등록하는 파일 수와 행 수에는 커밋 주기에 따른 한도가 없습니다. 주기를 늘리면 한 번에 등록하는 양이 늘 뿐이고, writer를 늘리면 처리량이 늘고 커밋 횟수는 그대로입니다.
-- 커밋 경쟁은 테이블 단위로만 일어나므로, 컬렉션별 테이블끼리는 커밋이 서로 기다리지 않습니다.
-- 제가 만든 커넥터는 writer마다 각자 몇 초 간격으로 커밋하도록 되어 있어, 처리량이 커밋 경쟁에 묶였습니다.
+- 커밋 경합은 테이블 단위로만 일어나므로, 컬렉션별 테이블끼리는 커밋이 서로 기다리지 않습니다.
+- 제가 만든 커넥터는 writer마다 각자 몇 초 간격으로 커밋하도록 되어 있어, 처리량이 커밋 경합에 묶였습니다.
 
 ### 병렬 writer + 단일 committer 구현체
 
@@ -378,7 +378,7 @@ Iceberg 행 단위 삭제
 
 ### 제 커넥터에 대입하면
 
-delta writer의 `write()`는 upsert 모드에서 operation 종류와 상관없이 항상 `delete(record)`를 먼저 호출하도록 만들었습니다(8장 R1). 그래서 신규 insert에도 equality delete 행이 하나씩 생겼습니다.
+delta writer의 `write()`가 upsert 모드에서 operation 종류와 상관없이 항상 `delete(record)`를 먼저 호출하도록 만들었습니다(8장 R1). 그래서 신규 insert에도 equality delete 행이 하나씩 생겼습니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -393,7 +393,7 @@ delta writer의 `write()`는 upsert 모드에서 operation 종류와 상관없�
 >
 > exactly-once 적재(공식 Iceberg Kafka Connect Sink 등)로 바꾸면 재처리 중복이 생기지 않으므로 log 테이블을 순수 append(`upsert=false`)로 둘 수 있습니다. at-least-once를 유지해야 한다면 append로 쓰고 조회나 MERGE 단계에서 `(_oid, __source_ts_ms_ord)`로 중복을 제거하는 방식이 equality delete보다 저렴합니다.
 >
-> 상태: 전환 후 log 테이블은 append(파티션 단위 덮어쓰기)로 적재하며 equality delete는 0입니다. 재처리 중복은 같은 입력이면 같은 이름이 되는 버퍼 파일명과 `overwritePartitions`로 막았습니다.
+> 상태: 전환 후 log 테이블은 append(파티션 단위 덮어쓰기)로 적재하며 equality delete는 0입니다. 재처리 중복은 같은 입력이면 같은 이름으로 만들어지는 버퍼 파일과 `overwritePartitions`로 막았습니다.
 {: .callout .info}
 
 ### 테이블 성격별 권장
@@ -425,7 +425,7 @@ delta writer의 `write()`는 upsert 모드에서 operation 종류와 상관없�
 ```
 
 - **equality delete의 적용 범위가 넓습니다.** 같은 파티션 안에서 자기보다 먼저 들어온 모든 data 파일에 적용됩니다. mirror 테이블은 파티션이 없으므로 테이블 전체가 대상입니다.
-- **컴팩션이 매번 테이블 전체를 다시 씁니다.** equality delete는 `rewrite_data_files`로 data 파일에 반영해야만 없어지는데, 적용 대상이 전체 파일이기 때문입니다. 그동안에도 커넥터는 몇 초마다 새 delete를 쌓았습니다.
+- **컴팩션이 매번 테이블 전체를 다시 씁니다.** equality delete는 적용 대상이 테이블 전체 파일이라, `rewrite_data_files`로 반영해 없애려면 전체 파일을 다시 써야 합니다. 그동안에도 커넥터는 몇 초마다 새 delete를 쌓았습니다.
 - **컴팩션도 커밋이라 커넥터와 경합합니다.** 큰 컴팩션일수록 커밋 직전에 실패할 확률이 높습니다.
 
 ### 커밋을 줄이면 해결되는 것과 안 되는 것
@@ -458,7 +458,7 @@ ADD PARTITION FIELD bucket(16, _oid);
 
 **B. mirror 테이블에서 equality delete 없애기** (권장)
 
-- log 테이블에 append하고 Spark `MERGE INTO`로 mirror에 반영하면, MERGE는 대상 파일을 이미 찾았으므로 equality delete 대신 **position delete**를 씁니다. 영향 범위가 특정 파일의 특정 행으로 좁혀집니다.
+- log 테이블에 append하고 Spark `MERGE INTO`로 mirror에 반영하면, MERGE는 바꿀 행이 있는 파일과 위치를 조인으로 찾으므로 equality delete 대신 **position delete**를 씁니다. 영향 범위가 특정 파일의 특정 행으로 좁혀집니다.
 - **Iceberg v3의 deletion vector가 여기서 효과를 냅니다.** data 파일당 delete 정보가 하나(DV)로 유지되어 delete 파일이 끝없이 쌓이는 구조가 사라집니다.
 - 읽기가 많고 업데이트가 적은 테이블은 copy-on-write(`write.merge.mode=copy-on-write`)도 선택지입니다. delete 파일이 생기지 않지만, 바뀐 행이 든 data 파일을 통째로 다시 쓰므로 업데이트가 많은 테이블에는 맞지 않습니다.
 
@@ -472,7 +472,7 @@ ADD PARTITION FIELD bucket(16, _oid);
 | 2 | `rewrite_position_delete_files` | position delete 파일 병합, 무효가 된(dangling) delete 제거 |
 | 3 | `rewrite_manifests` | manifest 병합으로 커밋과 쿼리 계획 속도 개선 |
 | 4 | `expire_snapshots` | 오래된 스냅샷과 컴팩션으로 대체된 파일의 실제 삭제 |
-| 5 | `remove_orphan_files` | 실패한 writer가 남긴 고아 파일 정리 (당시 커넥터는 `abort()`가 없어 필요) |
+| 5 | `remove_orphan_files` | 실패한 writer가 남긴 orphan 파일 정리 (당시 커넥터는 `abort()`가 없어 필요) |
 
 </div>
 
@@ -481,7 +481,7 @@ ADD PARTITION FIELD bucket(16, _oid);
 > `expire_snapshots`를 하지 않으면 컴팩션을 해도 이전 파일이 S3에 그대로 남습니다.
 {: .callout .warn}
 
-테이블 속성도 함께 정리해야 했습니다. 당시에는 snapshot 커넥터에만 들어가 있었습니다.
+테이블 속성도 함께 정리해야 했습니다. 당시 아래 속성은 snapshot 커넥터에만 설정되어 있었습니다.
 
 ```
 write.metadata.delete-after-commit.enabled = true
@@ -529,10 +529,10 @@ CALL glue.system.remove_orphan_files(
 );
 ```
 
-- **`partial-progress.enabled`는 필수입니다.** 큰 컴팩션을 여러 개의 작은 커밋으로 나눠, 도중에 충돌이 나도 끝난 그룹은 유지됩니다. "감당이 안 됐던" 상황을 완화하는 가장 직접적인 옵션입니다.
+- **`partial-progress.enabled`는 필수입니다.** 큰 컴팩션을 여러 개의 작은 커밋으로 나누므로, 도중에 충돌이 나도 이미 끝난 그룹은 유지됩니다. "감당이 안 됐던" 상황을 완화하는 가장 직접적인 옵션입니다.
 - **스트리밍 writer와의 충돌**: 기본값 `use-starting-sequence-number=true` 덕분에 컴팩션 도중 들어온 equality delete는 새 파일에도 계속 적용되어 충돌하지 않습니다. 충돌은 컴팩션 대상 파일에 position delete가 새로 붙을 때 납니다. 제 커넥터의 position delete는 같은 배치에서 새로 쓴 파일만 가리켰으므로 충돌이 적은 편이었습니다.
 - **주기**: 커밋을 5분 단위로 묶었다면, 테이블별로 1~2시간마다 증분 컴팩션, 하루 1회 스냅샷 만료가 무난합니다. 테이블 크기가 아니라 **delete 파일 비율**을 보고 조정하는 편이 낫습니다.
-- **실행 환경**: 커넥터와 분리된 Spark job(EMR, Glue ETL, Databricks)으로 테이블별 병렬 실행합니다. AWS Glue Data Catalog의 자동 테이블 최적화를 쓰면 스케줄 관리 부담이 줄지만, MOR 테이블의 equality delete 처리 지원 범위는 이 문서에서 검증하지 못했습니다. 도입한다면 먼저 검증할 항목입니다.
+- **실행 환경**: 커넥터와 분리된 Spark job(EMR, Glue ETL, Databricks)으로 테이블별 병렬 실행합니다. AWS Glue Data Catalog의 자동 테이블 최적화를 쓰면 스케줄 관리 부담이 줄지만, MOR 테이블의 equality delete 처리 지원 범위는 이 글에서 검증하지 못했습니다. 도입한다면 먼저 검증할 항목입니다.
 
 ### 상태를 측정하는 쿼리
 
@@ -589,7 +589,7 @@ equality delete 파일(content=2) 수가 data 파일 수에 가깝거나 더 많
 | 2024-04 ~ 06 | 자체 buffer sink + Spark 배치로 전환. 이때 공식 커넥터는 조사하지 않음 |
 | 2024-11 | Apache Iceberg 1.7.0에 Kafka Connect Sink 포함. **upsert는 빠짐** |
 | 2024-12-26 | 조직 결정에 따라 적재 시스템 전체 일몰. 분석 요구 사항이 준비되지 않아 적재가 아직 필요 없다는 판단 |
-| 2026-08 | Apache에 기증 전 upsert 기능을 되살리자는 이슈([#17542](https://github.com/apache/iceberg/issues/17542))가 올라옴. 이 문서를 고친 시점에 아직 열려 있음 |
+| 2026-08 | 기증 전에 있던 upsert 기능을 Apache 버전에 되살리자는 이슈([#17542](https://github.com/apache/iceberg/issues/17542))가 올라옴. 이 글을 고친 시점에 아직 열려 있음 |
 
 </div>
 
@@ -619,9 +619,9 @@ equality delete 파일(content=2) 수가 data 파일 수에 가깝거나 더 많
 ### 직접 구현한 이유
 
 1. **MongoDB 이벤트를 처리할 수 있는 공식 커넥터가 없었습니다.** 원본 이벤트의 `after`는 MongoDB Extended JSON 문자열이고, Kafka 키인 `_id`도 JSON 문자열입니다. getindata와 Tabular 모두 Debezium의 관계형 DB 이벤트 형식을 기준으로 만들어져, 이 형식을 해석하지 못했습니다. Tabular에 Mongo용 SMT가 생긴 것은 자체 커넥터를 이미 운영하던 때입니다(아래 연표).
-2. **변환 규칙을 사내 데이터 모델에 맞췄습니다.** REPLACE 구분, 자체 이벤트 모델의 작업 코드, `__updated_fields`/`__removed_fields`, soft delete, snake_case 변환이 그렇습니다. 지금 공식 SMT로도 대부분 만들 수 없습니다. 실제로 이벤트 변환기가 전체 코드의 약 4분의 1로 가장 큽니다.
+2. **변환 규칙을 사내 데이터 모델에 맞췄습니다.** REPLACE 구분, 자체 이벤트 모델의 작업 코드, `__updated_fields`/`__removed_fields`, soft delete, snake_case 변환이 그렇습니다. 지금 공식 SMT로도 대부분 만들 수 없습니다. 실제로 이벤트 변환기가 전체 코드의 약 4분의 1로, 모듈 가운데 가장 큽니다.
 3. **upsert가 필요했는데, 공식 커넥터는 아직 초기였습니다.** 당시 Tabular 커넥터는 0.x였습니다. Apache 버전은 지금도 upsert를 지원하지 않습니다.
-4. **참고한 구현이 getindata였습니다.** 그래서 coordinator 없이 `put()`마다 커밋하는 구조도 함께 가져왔습니다. 이 문서에서 다룬 커밋 경합은 공식 커넥터를 쓰지 않아서 생긴 것이라기보다, 제가 **출발점으로 삼은 코드의 커밋 모델**을 그대로 둔 데서 생겼습니다.
+4. **참고한 구현이 getindata였습니다.** 그래서 coordinator 없이 `put()`마다 커밋하는 구조도 함께 가져왔습니다. 이 글에서 다룬 커밋 경합은 공식 커넥터를 쓰지 않아서 생긴 것이라기보다, 제가 **출발점으로 삼은 코드의 커밋 모델**을 그대로 둔 데서 생겼습니다.
 
 ### 운영 중 바꾼 것
 
@@ -647,7 +647,7 @@ delta writer
 sink task · 테이블별 write worker (원복으로 삭제됨)
 {: .where}
 
-- **배경**: 한 배치에 여러 테이블의 이벤트가 오면 테이블을 하나씩 차례로 처리했습니다. 처리 시간을 줄이려고 테이블마다 스레드로 병렬 처리하는 로직을 넣었지만, 병렬 처리로 인한 에러가 더 많아 원래대로 되돌렸습니다.
+- **배경**: 한 배치에 여러 테이블의 이벤트가 오면 테이블을 하나씩 차례로 처리했습니다. 처리 시간을 줄이려고 테이블마다 스레드로 병렬 처리하는 로직을 넣었지만, 병렬 처리 때문에 오히려 에러가 늘어 원래대로 되돌렸습니다.
 - **돌아보면**: 테이블이 다르면 커밋이 완전히 병렬이므로(2장), 방향 자체는 맞았습니다. 하지만 느렸던 핵심 원인은 **같은 테이블**에 여러 task와 커넥터가 몇 초마다 커밋을 다투는 것이었습니다. 한 task 안에서 테이블을 나눠 병렬로 처리해도 이 경합은 줄어들지 않았습니다.
 - **공식 커넥터라면**: 같은 아이디어를 coordinator 한 곳에서 구현합니다. 테이블당 커밋은 coordinator 하나만 하고, 여러 테이블의 커밋을 `iceberg.control.commit.threads`(기본 코어 수 × 2)로 병렬 처리합니다. 테이블 간 병렬은 살리고 테이블 내 경합은 없애는 구조입니다.
 
@@ -668,7 +668,7 @@ sink task · 테이블별 write worker (원복으로 삭제됨)
 
 > **정리**
 >
-> 제가 직접 구현하기로 한 것은 공식 커넥터를 두고 고르지 않은 것이 아니라, 2023년 8월에 MongoDB와 사내 이벤트 모델을 처리할 수 있는 공식 커넥터가 없었기 때문입니다. 대신 getindata의 커밋 모델을 함께 가져오면서, 공식 커넥터의 핵심인 **테이블당 단일 committer**가 빠졌습니다. 지금 옮긴다면 변환 로직은 SMT로 살리고 커밋은 공식 커넥터에 맡기는 방식이 됩니다.
+> 제가 직접 구현하기로 한 것은 공식 커넥터가 있는데도 고르지 않아서가 아니라, 2023년 8월에 MongoDB와 사내 이벤트 모델을 처리할 수 있는 공식 커넥터가 없었기 때문입니다. 다만 getindata의 커밋 모델을 함께 가져오면서, 공식 커넥터의 핵심인 **테이블당 단일 committer**는 빠졌습니다. 지금 옮긴다면 변환 로직은 SMT로 살리고 커밋은 공식 커넥터에 맡기는 방식이 됩니다.
 >
 > 실제로는 공식 커넥터로 옮기지 않았습니다. 테이블당 단일 committer라는 핵심만 가져와, buffer sink 커넥터 + Spark 배치 구조(배치 job 1개가 테이블당 커밋)로 전환했습니다(9장). 이때 공식 커넥터를 따로 조사하지는 않았습니다. 당시 Tabular 커넥터에는 이미 coordinator와 upsert가 있었으므로, 먼저 조사했다면 자체 개발 범위를 줄일 수 있었습니다.
 {: .callout .info}
@@ -784,9 +784,9 @@ log 테이블은 공식 Iceberg Kafka Connect Sink 또는 Flink로 append합니�
 
 | 개선 작업 | 무엇이 바뀌나 | 이전 | 적용 후 (예상) | 상태 | 근거 |
 | --- | --- | --- | --- | --- | --- |
-| **커밋을 1~5분 단위로 묶고, 테이블당 한 곳에서만 커밋** | major mirror 테이블당 커밋 | 몇 초마다, writer 최대 8개가 경쟁 | 1~5분에 1회, 1곳 | <span class="pill ok">전환으로 실현</span> 10분 윈도우마다 1회, 배치 job 1개 | 5장 |
+| **커밋을 1~5분 단위로 묶고, 테이블당 한 곳에서만 커밋** | major mirror 테이블당 커밋 | 몇 초마다, writer 최대 8개가 경합 | 1~5분에 1회, 1곳 | <span class="pill ok">전환으로 실현</span> 10분 윈도우마다 1회, 배치 job 1개 | 5장 |
 | | 커밋 재시도와 backoff | 상시 발생 | 거의 없음 (경쟁 주체가 하나) | <span class="pill ok">전환으로 실현</span> 커밋 주체가 하나가 됨 | 2장 |
-| | 처리량 | 커밋 경쟁에 묶임 | writer 수에 비례해 늘어남 | 실측값 없음 | 5장 |
+| | 처리량 | 커밋 경합에 묶임 | writer 수에 비례해 늘어남 | 실측값 없음 | 5장 |
 | | data·delete·manifest·metadata 파일 수 | 커밋마다 생성 | 수십~수백 분의 1 | 커밋 횟수는 줄었고, 파일 수 실측값은 없음 | 7장 |
 | **테이블을 캐시하고 커밋할 때만 `refresh()`** | Glue GetTable과 metadata.json 읽기 | `put()`마다 | 커밋 주기마다 | 해당 없음. 커넥터가 Iceberg에 직접 쓰지 않게 됨 | 1장 |
 | **log 테이블을 upsert에서 append로 전환** | log 테이블 equality delete | 레코드마다 1행 | 0 | <span class="pill ok">전환으로 실현</span> 0 | 6장 |

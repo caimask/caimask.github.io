@@ -5,7 +5,7 @@ tags: [Logstash, MySQL, Kafka, CDC]
 author: caimask
 ---
 
-MySQL 테이블을 5초마다 조회해 Kafka 토픽으로 보내던 Logstash 구성을 정리한 2020년 글을 보강했습니다. 당시 "나중에 binlog 기반으로 바꿔 봐야겠다"고 적어 둔 숙제가 이후 CDC 파이프라인 작업으로 이어졌기 때문에, 이 방식의 동작과 한계를 로그 기반 CDC와 비교해 정리했습니다.
+MySQL 테이블을 5초마다 조회해 Kafka 토픽으로 보내던 Logstash 구성을 정리한 2020년 글을 보강했습니다. 당시 "나중에 binlog 기반으로 바꿔 봐야겠다"고 적어 둔 숙제가 이후 CDC 파이프라인 작업으로 이어졌기 때문에, 이 방식의 동작과 한계를 로그 기반 CDC와 비교했습니다.
 
 원문 2020-08-06 · 보강 2026-10-21 · Logstash jdbc input · Kafka output · 연관: [Apache Kafka](/2020/08/20/post-kafka.html) · [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html)
 {: .meta}
@@ -37,7 +37,7 @@ MySQL 테이블을 5초마다 조회해 Kafka 토픽으로 보내던 Logstash �
 
 ## 1. 당시 구성 {#setup}
 
-이벤트 로그가 쌓이는 MySQL 테이블을 실시간 처리 쪽으로 넘기기 위해, Logstash 하나로 MySQL → Kafka 경로를 만들었습니다.
+이벤트 로그가 쌓이는 MySQL 테이블의 데이터를 실시간 처리 쪽으로 넘기기 위해, Logstash 하나로 MySQL → Kafka 경로를 만들었습니다.
 
 ```
 MySQL (이벤트 로그 테이블, insert only)
@@ -111,7 +111,7 @@ output {
 | <span class="pill warn">중복 가능</span> 재시작 | Kafka 전송 후 `last_sql_index` 저장 전에 죽으면 같은 구간을 다시 읽음 | at-least-once. 다운스트림에서 중복을 처리할 수 있어야 함 |
 | <span class="pill warn">처리량 상한</span> | 5초 × 1만 건 | 초당 2,000건을 넘으면 지연이 계속 쌓임 |
 | <span class="pill warn">원본 부하</span> | 5초마다 조회 | `id` 인덱스가 있어도 운영 DB에 주기적인 읽기 부하 |
-| <span class="pill info">지연</span> | 폴링 주기 | 최소 0~5초 지연 |
+| <span class="pill info">지연</span> | 폴링 주기 | 폴링 주기만큼 0~5초 지연 |
 
 </div>
 
@@ -159,12 +159,12 @@ CDC로 바꾸면 수집 쪽 문제는 대부분 사라집니다. 대신 문제�
 이후 MongoDB CDC 이벤트를 Iceberg에 적재하는 작업에서 바로 이 부분이 어려웠습니다.
 
 - 변경을 바로바로 반영하려고 몇 초마다 커밋하자, 같은 테이블에 여러 writer의 커밋이 몰려 경합이 생겼습니다. ([Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html))
-- 커밋을 묶으면 한 커밋 안에서 같은 키의 변경을 정확히 지우는 방법이 필요했습니다. ([토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html))
+- 커밋을 묶으면 한 커밋 안에서 같은 키의 이전 행을 정확히 지우는 방법이 필요했습니다. ([토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html))
 - 변경 이력(log)과 최신 상태(mirror)를 나눠, 이력은 append로 쌓고 최신 상태는 배치 `MERGE`로 만드는 구조로 옮겼습니다. ([Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html))
 
 > **배운 점**
 >
-> 수집 방식을 고르는 일은 "어떤 변경을 다운스트림에 넘길 것인가"를 정하는 일입니다. insert만 넘기면 수집이 어렵고, 모든 변경을 넘기면 반영이 어렵습니다. 둘 중 어느 쪽 비용을 낼지 먼저 정해야 합니다.
+> 수집 방식을 고르는 일은 "어떤 변경을 다운스트림에 넘길 것인가"를 정하는 일입니다. insert만 넘기면 변경을 빠짐없이 수집하기 어렵고, 모든 변경을 넘기면 다운스트림에 반영하기 어렵습니다. 둘 중 어느 쪽 비용을 낼지 먼저 정해야 합니다.
 {: .callout .info}
 
 ## 6. 성과와 기대 효과 {#outcome}

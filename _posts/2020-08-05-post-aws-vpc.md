@@ -10,7 +10,7 @@ AWS에서 시스템의 네트워크를 구성하는 방법을 정리하고, 이�
 
 <!--more-->
 
-AWS로 시스템을 구성하며 쓰던 네트워크 요소를 정리한 2020년 글을 보강했습니다. 구성 요소 설명에 Security Group과 Network ACL, VPC endpoint 두 종류의 차이를 더했고, 원문에 "고민 사항"으로 남겨 둔 두 질문(저장소를 AZ별로 나눠야 하는가, Hadoop NameNode 이중화는 어떻게 하는가)에 답했습니다. 마지막으로 S3 위 데이터 레이크를 운영할 때 네트워크 비용이 어디서 생기는지 정리했습니다.
+AWS로 시스템을 구성하며 쓰던 네트워크 요소를 정리한 2020년 글을 보강했습니다. 구성 요소 설명에 Security Group과 Network ACL의 차이, VPC endpoint 두 종류의 차이를 더했고, 원문에 "고민 사항"으로 남겨 둔 두 질문(저장소를 AZ별로 나눠야 하는가, Hadoop NameNode 이중화는 어떻게 하는가)에 답했습니다. 마지막으로 S3 위 데이터 레이크를 운영할 때 네트워크 비용이 어디서 생기는지 정리했습니다.
 
 원문 2020-08-05 · 보강 2026-10-21 · 연관: [Apache ZooKeeper](/2020/09/19/post-zookeeper.html) · [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html)
 {: .meta}
@@ -19,7 +19,7 @@ AWS로 시스템을 구성하며 쓰던 네트워크 요소를 정리한 2020년
 
 ## 요약 {#tldr}
 
-1. **VPC는 계정 전용 가상 네트워크이고, 실제 배치 단위는 AZ에 묶인 subnet입니다.** public과 private의 차이는 subnet 자체가 아니라 연결된 route table이 Internet Gateway로 가느냐입니다.
+1. **VPC는 계정 전용 가상 네트워크이고, 실제 배치 단위는 AZ에 묶인 subnet입니다.** public과 private의 차이는 subnet 자체의 설정이 아니라, 연결된 route table이 트래픽을 Internet Gateway로 보내느냐에 있습니다.
 2. **이전 구성은 private subnet이 하나뿐이라 Multi-AZ가 아니었습니다.** AZ마다 public과 private subnet을 한 쌍씩 두고, NAT Gateway도 AZ마다 둬야 AZ 하나의 장애를 견딥니다.
 3. **저장소의 이중화는 "AZ마다 따로 둔다"가 아니라 "복제와 failover를 누가 맡는가"의 문제입니다.** RDS Multi-AZ, HDFS NameNode HA(ZooKeeper + JournalNode)처럼 저장소마다 정해진 방법이 있습니다.
 4. **S3로 가는 트래픽은 Gateway endpoint로 보냅니다.** private subnet의 대량 적재 트래픽이 NAT Gateway를 거치면 GB당 처리 요금이 붙습니다. Gateway endpoint는 무료입니다.
@@ -118,7 +118,7 @@ VPC 10.0.0.0/16
 모든 private route table에 공통: S3 → Gateway endpoint
 ```
 
-- private subnet마다 같은 AZ의 NAT Gateway를 쓰게 route table을 AZ별로 나눕니다. NAT Gateway 하나를 공유하면 그 AZ가 죽을 때 다른 AZ의 private subnet도 인터넷이 끊깁니다.
+- private subnet마다 같은 AZ의 NAT Gateway를 쓰게 route table을 AZ별로 나눕니다. NAT Gateway 하나를 공유하면 그 NAT Gateway가 있는 AZ가 죽을 때 다른 AZ의 private subnet도 인터넷이 끊깁니다.
 - 합의가 필요한 클러스터(ZooKeeper, Kafka KRaft controller)는 과반수를 지키려고 AZ 3곳에 나눠 둡니다. ([Apache ZooKeeper](/2020/09/19/post-zookeeper.html#quorum))
 
 ## 5. 이전에 구성했던 방식과 개선안 {#before}
@@ -140,7 +140,7 @@ public subnet 두 개와 private subnet 하나로 구성했습니다.
 ### 무엇이 문제였나
 
 - <span class="pill bad">단일 AZ</span> private subnet이 하나라, private 영역의 서버와 DB가 모두 AZ 하나에 있었습니다. public subnet은 둘이라 인터넷 쪽 진입점은 두 AZ에 둘 수 있었지만, 그 뒤의 서버는 그렇지 않았습니다.
-- <span class="pill warn">개선</span> NAT Gateway가 하나라 그 AZ가 죽으면 private subnet의 외부 통신이 끊깁니다.
+- <span class="pill warn">개선</span> NAT Gateway가 하나라 그 NAT Gateway가 있는 AZ가 죽으면 private subnet의 외부 통신이 끊깁니다.
 - <span class="pill ok">양호</span> S3 Gateway endpoint를 private route table에도 넣어, S3 트래픽이 NAT를 거치지 않았습니다.
 
 ### 개선안
@@ -172,7 +172,7 @@ AZ마다 public과 private subnet을 한 쌍씩 두고, private route table을 A
 **질문** Hadoop HBase의 이중화는 어떻게 하는가? Data Node가 아닌 Name Node는?
 {: .q}
 
-DataNode는 블록을 여러 벌 복제하므로(기본 3벌) rack awareness 설정으로 AZ를 rack처럼 다루면 AZ에 나눠 저장됩니다. 단일 장애점은 NameNode였고, HDFS HA로 해결합니다.
+DataNode는 블록을 여러 벌(기본 3벌) 복제하므로, rack awareness 설정으로 AZ를 rack처럼 다루면 복제본이 AZ에 나눠 저장됩니다. 단일 장애점은 NameNode이고, HDFS HA로 해결합니다.
 
 ```
 NameNode(active) ──edit log──▶ JournalNode × 3 (AZ 3곳)  ◀──읽기── NameNode(standby)
@@ -181,7 +181,7 @@ NameNode(active) ──edit log──▶ JournalNode × 3 (AZ 3곳)  ◀──�
 ```
 
 - active와 standby NameNode가 JournalNode 과반수에 edit log를 공유합니다.
-- 각 NameNode 옆의 ZKFC(ZKFailoverController)가 ZooKeeper의 임시 노드로 active를 정합니다. active가 죽으면 세션이 끊겨 standby가 승격합니다.
+- 각 NameNode 옆의 ZKFC(ZKFailoverController)가 ZooKeeper의 임시 노드로 active를 정합니다. active가 죽으면 세션이 끊겨 standby가 승격됩니다.
 - HBase master도 같은 방식으로 ZooKeeper를 통해 active를 정합니다.
 
 ZooKeeper의 임시 노드와 leader 선출은 [Apache ZooKeeper](/2020/09/19/post-zookeeper.html#recipes) 글에 정리했습니다. 지금 새로 구성한다면 HDFS 대신 S3를 저장소로 쓰는 경우가 많고, 그러면 NameNode 이중화 문제 자체가 사라집니다.
