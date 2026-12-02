@@ -115,7 +115,7 @@ VPC 10.0.0.0/16
     ├── public  10.0.1.0/24   ── ALB, NAT Gateway-c
     └── private 10.0.11.0/24  ── 앱, DB standby   ── route: 0.0.0.0/0 → NAT-c
 
-route table (private, 공통): S3 → Gateway endpoint
+모든 private route table에 공통: S3 → Gateway endpoint
 ```
 
 - private subnet마다 같은 AZ의 NAT Gateway를 쓰게 route table을 AZ별로 나눕니다. NAT Gateway 하나를 공유하면 그 AZ가 죽을 때 다른 AZ의 private subnet도 인터넷이 끊깁니다.

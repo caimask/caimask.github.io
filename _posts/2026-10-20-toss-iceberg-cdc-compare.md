@@ -349,7 +349,7 @@ private boolean internalPosDelete(StructLike key) {
 | --- | --- |
 | 정합성 (구조상 해당 없음) | 토스가 운영 중에 겪은 세 가지 중복 문제는 제 커넥터 구조에서 생길 조건이 없었음. 일부러 막은 것이 아니라 커밋을 `put()`마다 한 구조의 부수 효과이고, 같은 구조가 커밋 경합의 원인이었음. Kafka 키가 테이블 id와 같고(이슈 1), 커밋이 `put()` 단위라 writer와 맵의 수명이 커밋과 같음(이슈 2, 3) |
 | writer 설계 (같은 라이브러리) | 두 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 씀. 같은 커밋 안의 중복은 position delete, 이전 커밋의 행은 equality delete로 지우는 규칙은 이 라이브러리 클래스가 정한 것 |
-| 구조 전환 (적용함) | buffer + Spark 배치로 바꾸면서 커밋 경합과 equality delete를 함께 없앰. 테이블당 커밋 주체 최대 8개 task → 배치 job 1개, 커밋 몇 초마다 → 10분에 테이블당 2~3회, equality delete 0. 토스와는 다른 방식으로 같은 문제를 푼 셈 |
+| 구조 전환 (적용함) | buffer + Spark 배치로 바꾸면서 커밋 경합과 equality delete를 함께 없앰. 테이블당 커밋 주체 최대 8개 task → 배치 job 1개, 커밋 몇 초마다 → 10분 윈도우마다 테이블당 1회, equality delete 0. 토스와는 다른 방식으로 같은 문제를 푼 셈 |
 | 분석 | 커밋 경합 리뷰에서 개선안으로 정리한 "커밋 묶기"가 이슈 3을 새로 만든다는 점을 이 비교로 찾고, 회귀를 막을 수정 지점(레지스트리)을 정리함 |
 
 </div>

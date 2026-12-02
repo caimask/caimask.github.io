@@ -103,7 +103,7 @@ Terraform으로 MWAA 환경과 접근 경로를 정의하고, 개발·운영 환
 | 항목 | 구성 |
 | --- | --- |
 | 환경 | Airflow 2.2.2, `mw1.medium`, worker 1 ~ 10(개발) / 1 ~ 20(운영). 스케줄러·DAG 처리·태스크·워커·웹서버 로그를 CloudWatch로 |
-| 동시성 | `core.parallelism` 100, `core.dag_concurrency` 20 |
+| 동시성 | `core.parallelism` 100, `core.dag_concurrency` 20 (Airflow 2.2부터 `max_active_tasks_per_dag`로 이름이 바뀐 설정) |
 | 파싱 | `min_file_process_interval` 300초, `dag_dir_list_interval` 300초, `dag_file_processor_timeout` 240초. 파일 하나의 import 한도인 `dagbag_import_timeout`은 따로 정하지 않아 기본값 30초 |
 | 웹서버 접근 | 웹서버는 `PRIVATE_ONLY`로 두고, 내부 ALB(HTTP → HTTPS 리다이렉트) + Route 53 레코드로 사내망에서만 접근 |
 | 설정 전달 | Airflow 설정의 `custom.*` 값(환경, Glue 스크립트 버킷, 실행 role)을 플러그인이 환경 변수로 풀어 줌. DAG 코드와 Glue job이 같은 방식으로 설정을 읽음 |
@@ -193,7 +193,7 @@ Glue job 실행은 플러그인에 둔 Glue 오퍼레이터가 맡습니다. Air
 
 | 항목 | 전환 전 (Glue 스케줄러) | 전환 후 (MWAA) |
 | --- | --- | --- |
-| 실행 단위 | 매시 스케줄러 job 1회 안에서 전체 처리 | 대상마다 DAG (로그 수집만 약 300개) |
+| 실행 단위 | 매시 스케줄러 job 1회 안에서 전체 처리 | 대상마다 DAG. DAG 하나가 데이터 레이크 테이블 하나를 입수하며, 테이블 단위 데이터·이벤트 스트림 등 여러 종류의 원천 약 300개 |
 | 실행 시각 | 매시 코드로 판단 | DAG마다 cron, UI에서 다음 실행 확인 |
 | 동시성 제어 | 스레드·큐·메모리 안의 리소스 계산 | 그룹·원천 유형별 pool |
 | 실패 처리 | 재시도·알림 없음 | 태스크 재시도 + 실패 분기 + 알림 |
