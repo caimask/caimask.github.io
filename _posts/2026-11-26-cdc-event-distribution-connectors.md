@@ -150,7 +150,7 @@ distribute.config.enhance.key.field      = _id
 
 </div>
 
-producer는 `acks=all`로 설정했습니다. 처음 배포할 때 과거 이벤트를 다시 분배하지 않도록 consumer의 `auto.offset.reset`은 `latest`로 두었습니다.
+producer는 `acks=all`로 설정했습니다. 처음 배포할 때 과거 이벤트를 다시 분배하지 않도록 consumer의 `auto.offset.reset`은 `latest`로 두었습니다. 다만 이 설정은 커넥터 이름을 바꾸거나 컨슈머 그룹이 빈 채로 offset 보존 기간(기본 7일)이 지나면 그 사이 이벤트를 건너뜁니다. 버퍼 커넥터에서 같은 설정을 결함으로 분류한 것([버퍼 리뷰 B4](/2026/10/15/buffer-writer-batch-review.html#buffer))과 같은 위험이므로, 첫 배포 뒤에는 `earliest`로 바꾸는 편이 맞습니다(미적용).
 
 ## 3. 트리거 2종 {#trigger}
 

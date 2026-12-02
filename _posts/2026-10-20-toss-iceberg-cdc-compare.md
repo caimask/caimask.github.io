@@ -101,7 +101,7 @@ Iceberg 스펙의 sequence number 규칙 때문에 생기는 제약입니다.
 | 삭제 방식 | equality + position delete (MOR) | equality + position delete (MOR) | 파일 재작성 (CoW) |
 | 같은 커밋 내 중복 위험 | <span class="pill warn">있었음</span> 세 가지 경우, 수정 완료 | <span class="pill ok">없음</span> 커밋이 `put()` 단위라 writer와 맵의 수명이 같음 | <span class="pill ok">없음</span> |
 | 커밋 경합 | <span class="pill ok">없음</span> | <span class="pill bad">심함</span> | <span class="pill ok">없음</span> (중복 실행 시 예외) |
-| 반영 지연 | near-real-time | 수 초 (경합이 없을 때) | 최대 15~25분 |
+| 반영 지연 | near-real-time | 커밋 주기 몇 초 (실제 지연 기록 없음) | 최대 15~25분 |
 | 스키마 변경 | writer 교체 + Registry | 레코드마다 확인 후 별도 커밋 | `ALTER TABLE` + mergeSchema |
 | Exactly-once | Coordinator + control topic | at-least-once + upsert 멱등성 | at-least-once + 파티션 덮어쓰기 |
 
@@ -377,7 +377,7 @@ private boolean internalPosDelete(StructLike key) {
 
 > **대가로 내주는 것**
 >
-> mirror 반영 지연: 수 초(경합이 없을 때) → **5분 이내**. 그래도 배치 방식(최대 15~25분)보다는 빠릅니다. (7장)
+> mirror 반영 지연: 커밋 주기 몇 초(실제 지연 기록 없음) → **5분 이내**. 그래도 배치 방식(최대 15~25분)보다는 빠릅니다. (7장)
 {: .callout .warn}
 
 > **측정 방법**

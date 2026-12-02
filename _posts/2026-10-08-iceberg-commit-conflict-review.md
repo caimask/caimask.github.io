@@ -117,7 +117,7 @@ writer B: [데이터 파일 쓰기]──┴ commit(base=v10 → v11)  실패: �
 
 - 데이터 파일 쓰기는 완전히 병렬로 일어납니다.
 - 커밋 순간만 직렬화됩니다. 경쟁에서 진 쪽은 바로 실패하지 않고 자동으로 재시도합니다(`commit.retry.num-retries`, 기본 4회, 지수 backoff). 다만 재시도는 무한하지 않아서, 횟수를 다 쓰면 `CommitFailedException`으로 커밋이 실패하고 task도 실패할 수 있습니다. 당시 이 경로로 task가 실패했는지는 남은 기록으로 확인하지 못했습니다.
-- 제 커넥터의 `RowDelta`는 충돌 검증을 하지 않았으므로 데이터 충돌로 실패한 적은 없습니다. 원인은 순수하게 **커밋 순번을 잡기 위한 재시도 폭주**였습니다. 재시도할 때마다 최신 메타데이터를 다시 읽고, 그 위에 manifest list와 metadata 파일을 새로 쓰고(이미 쓴 manifest는 재사용), backoff로 기다리는 일이 반복되어 task가 멈춘 것처럼 보였습니다.
+- 제 커넥터의 `RowDelta`는 충돌 검증을 하지 않았으므로 데이터 충돌로 실패한 적은 없습니다. 다만 검증이 없다는 것은 두 커넥터가 같은 키를 쓸 때 이벤트 순서가 아니라 커밋 순서대로 마지막 값이 남는다는 뜻이기도 합니다. snapshot·CDC 두 커넥터가 같은 mirror에 쓰던 구성의 정합성 위험은 [토스 방식 비교 3장](/2026/10/20/toss-iceberg-cdc-compare.html#issues)에 정리했습니다. 성능 문제의 원인은 순수하게 **커밋 순번을 잡기 위한 재시도 폭주**였습니다. 재시도할 때마다 최신 메타데이터를 다시 읽고, 그 위에 manifest list와 metadata 파일을 새로 쓰고(이미 쓴 manifest는 재사용), backoff로 기다리는 일이 반복되어 task가 멈춘 것처럼 보였습니다.
 
 ### 낙관적 동시성 제어(OCC)란
 
@@ -453,7 +453,7 @@ ADD PARTITION FIELD bucket(16, _oid);
 
 - equality delete가 자기 bucket 안에서만 적용되어 영향 범위가 1/16로 줄어듭니다.
 - 컴팩션을 bucket 단위로 나눠 병렬로, 부분적으로 실행할 수 있습니다.
-- 기존 데이터는 이전 스펙으로 남으므로, 변경 후 한 번 전체 `rewrite_data_files`로 옮겨야 합니다.
+- 기존 data 파일은 이전 스펙(파티션 없음)으로 남습니다. 파티션이 있는 equality delete는 같은 스펙·같은 파티션의 data 파일에만 적용되므로, 스펙을 바꾼 뒤 쓴 delete는 옛 파일의 행을 지우지 못하고 upsert 결과에 중복이 남습니다. 그래서 쓰기를 멈춘 상태에서 스펙을 바꾸고, 전체 `rewrite_data_files`로 기존 파일을 새 스펙으로 옮긴 뒤 쓰기를 다시 시작해야 합니다. 이 순서는 성능이 아니라 정합성 조건입니다.
 - bucket 하나가 수백 MB~수 GB가 되도록 bucket 수를 정합니다.
 
 **B. mirror 테이블에서 equality delete 없애기** (권장)
@@ -753,7 +753,7 @@ log 테이블은 공식 Iceberg Kafka Connect Sink 또는 Flink로 append합니�
 | --- | --- |
 | 파이프라인 구축 | MongoDB CDC 이벤트를 Kafka에서 Iceberg(Glue Catalog)로 적재하는 Kafka Connect sink를 직접 설계·개발해 운영. 커넥터 4종으로 컬렉션별 mirror 테이블과 log 테이블을 함께 유지 |
 | 테이블 설계 | 최신 상태(`cdc_mirror_*`)와 변경 이력(`cdc_log_*`)을 나눔. log 테이블 키에 `__source_ts_ms_ord`를 넣어, 커밋 주기와 상관없이 변경 하나하나를 행으로 보존하는 구조 |
-| 반영 지연 | 경합이 없을 때 수 초 단위로 데이터 레이크에 반영 |
+| 반영 지연 | 몇 초마다 커밋해 데이터 레이크에 반영하도록 설계. 경합으로 늘어난 실제 지연은 기록이 없음 |
 | 정합성 | 같은 배치 안의 중복 키를 position delete로 정확히 처리. 실패 시 offset 커밋을 막아 at-least-once를 보장하고, upsert라 재처리해도 결과가 같음 |
 | 운영 편의 | 새 필드가 들어오면 테이블 스키마를 자동으로 확장 |
 
@@ -772,7 +772,7 @@ log 테이블은 공식 Iceberg Kafka Connect Sink 또는 Flink로 append합니�
 | equality delete | 레코드마다 | 0 (log는 append, mirror는 copy-on-write `MERGE`) |
 | 재처리 | upsert 멱등성에 의존 | 같은 입력이면 같은 파일명 + 파티션 덮어쓰기로 멱등 |
 | 원본 보존 | 없음 | S3 버퍼에 원본 이벤트를 Parquet로 보관 |
-| 반영 지연 | 수 초 (경합이 없을 때) | 최대 15~25분 |
+| 반영 지연 | 커밋 주기 몇 초 (실제 지연 기록 없음) | 최대 15~25분 |
 
 </div>
 
