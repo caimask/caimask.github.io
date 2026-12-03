@@ -23,6 +23,7 @@ icon: "fa-folder-open"
 | 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | CDC 이벤트 하나를 여러 서비스가 각자 소비하는 구조, 커넥터 개발과 오픈소스 패치 |
 | 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · S3 | 적재가 느려진 원인을 찾아 적재 구조를 바꿈 |
 | 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) | 스케줄러 job을 MWAA로 옮겨 입수 대상(테이블·로그)마다 따로 실행·재시도·재처리 |
+| 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | 상품 이미지에서 OCR·생성형 AI로 검색 키워드를 뽑아 상품 약 5만 개 처리 |
 | 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | 13개국 휴일 달력과 휴일 지수 평가 절차를 만들어 분석가와 활용도 확인 |
 
 </div>
@@ -87,6 +88,19 @@ icon: "fa-folder-open"
 
 </div>
 
+<div class="step" markdown="1">
+
+<span class="when">GCP Workflows · Cloud Vision · Vertex AI · Gemini · BigQuery</span>
+
+### [상품 이미지에서 검색 키워드 추출: OCR·생성형 AI 파이프라인](/portfolio/product-image-keywords)
+
+- **한 일**: 레저 상품 상세 이미지의 글자를 읽어 생성형 AI로 검색 키워드와 요약을 만드는 팀 파이프라인에서, GCP의 OCR·생성형 AI 연동 영역을 설계·구현했습니다.
+- **판단**: OCR 한도를 넘는 이미지는 경계를 겹쳐 나눠 읽었고, 생성형 AI는 상품별 호출 대신 요청을 테이블로 쌓아 배치 예측으로 처리했습니다. 요청이 많을 때 건별 호출보다 빨리 끝나고, 호출 비용은 가격표 기준 절반입니다. 응답은 응답 형식으로 구조를 고정하고, 파싱 실패와 중복을 따로 처리했습니다.
+- **결과**: 상품 약 5만 개, 하루 300~600개를 처리해 사람이 검수했고, 키워드를 상품 검색에 시범 적용했습니다.
+- **현재**: 원본 이미지 오류로 검색 결과가 어긋나 시범 적용에서 빠지면서 정리했습니다.
+
+</div>
+
 </div>
 
 ### 분석 기반·데이터 활용 {#cases-analysis}
@@ -117,6 +131,7 @@ icon: "fa-folder-open"
 
 | 기록 | 사례 | 내용 |
 | --- | --- | --- |
+| [상품 이미지에서 검색 키워드를 뽑는 OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html) | 상품 이미지 키워드 추출 | 전체 구조와 역할 분담, 이미지 분할 병합, 배치 예측 전환, 출력 안정화, 회고 |
 | [글로벌 이벤트 영향도 분석의 개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html) | 글로벌 이벤트 영향도 | 개념 문서의 핵심과 원칙, 휴일 달력과 버전 관리, 지수 평가 방법, 환율 적재 |
 | [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | Databricks 정책·IaC | 정책 3가지, 관리 단위 전환, 표준 모듈 구조, 운영 중 고친 문제 |
 | [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 분배·API 호출·지연 측정 커넥터의 설계와 회고 |

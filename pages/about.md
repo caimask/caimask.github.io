@@ -24,6 +24,7 @@ tags: [About, Archive]
 | 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Schema Registry(Avro) | [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline) |
 | 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · Glue Catalog · S3 | [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion) |
 | 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) · Glue job | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) |
+| 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | [상품 이미지에서 검색 키워드 추출](/portfolio/product-image-keywords) |
 | 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) |
 | 공통 | 인프라 | Kubernetes(EKS) · Helm · Terraform · Jenkins · CloudWatch · Grafana · Datadog | 위 사례 전반 |
 | 공통 | 언어 | Java · Python | |
@@ -36,6 +37,7 @@ tags: [About, Archive]
 - CDC 이벤트 하나를 여러 서비스가 각자 소비하는 Kafka Connect 파이프라인 구축
 - CDC 이벤트를 Iceberg에 적재하는 파이프라인을 만들고, 커밋 경합을 짚어 적재 구조를 전환
 - Glue 스케줄러를 MWAA로 옮겨 설정 기반 DAG으로 입수 관리
+- 상품 이미지에서 OCR·생성형 AI로 검색 키워드를 뽑는 파이프라인의 AI 연동 영역 설계·구현
 - 외부 이벤트(휴일·환율)가 지표에 준 영향을 재는 분석 기반 (진행 중)
 
 > **[→ 포트폴리오에서 사례별 한 일과 판단, 회고 보기](/portfolio/)**
@@ -52,7 +54,7 @@ tags: [About, Archive]
 | 기간 | 직무 | 프로젝트와 주요 업무 |
 | --- | --- | --- |
 | 2025-07 ~ 현재 | Data Engineer | 그룹사 간 지표 공유와 데이터 교환을 위한 Databricks 통합 데이터 플랫폼 구축. 그룹사 개발자·인프라 관리자와 환경 구성·공유 방식을 협의. [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac), [글로벌 이벤트 영향도 분석](/portfolio/global-event-impact) |
-| 2025-04 ~ 2025-06 | Software Engineer | Databricks에서 GCS로 쓰는 AWS–GCP 간 데이터 이동 파이프라인, GCP Workflows 기반 데이터 변환·AI 서비스 연동 파이프라인, Vision AI와 생성형 AI로 상품 이미지에서 키워드·요약 추출 |
+| 2025-04 ~ 2025-12 | Software Engineer | Databricks에서 GCS로 쓰는 AWS–GCP 간 데이터 이동 파이프라인, GCP Workflows 기반 데이터 변환·AI 서비스 연동 파이프라인, Vision AI와 생성형 AI로 상품 이미지에서 키워드·요약 추출. [상품 이미지 키워드 추출](/portfolio/product-image-keywords) |
 | 2025-01 ~ 2025-03 | Software Engineer | Databricks에서 상품 정보 수집과 룰 기반 태그 추출, Databricks Job으로 ETL 파이프라인 구성 |
 | 2024-05 ~ 2024-09 | Software Engineer | GCP 생성형 AI 모델의 일괄 예측 파이프라인, AWS 원천 데이터로 모델 입력을 준비하는 환경, AWS–GCP 간 데이터 전송의 보안 검토와 운영 설계 |
 | 2023-08 ~ 2025-10 | Software Engineer | 데이터 저장소의 변경을 이벤트로 만들고 처리하는 환경 구성, Kafka Connect 환경 구성·운영, 커스텀 커넥터 개발. [이벤트 기반 데이터 파이프라인](/portfolio/event-driven-pipeline), [CDC → Iceberg 적재](/portfolio/cdc-iceberg-ingestion) |
