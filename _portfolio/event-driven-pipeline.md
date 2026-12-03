@@ -10,7 +10,7 @@ author: caimask
 
 - **원천**: 원본 DB(처음 AWS DocumentDB, 이후 MongoDB Atlas)의 변경을 Debezium으로 발행합니다(10분 표본 기준 초당 약 720건).
 - **소비**: 데이터 레이크 적재, 내부 API 호출, 외부 공개용 토픽 발행, 수집 지연 측정이 모두 같은 CDC 토픽에서 출발합니다. 후속 연동은 모두 Kafka Connect 플러그인으로 만들어 같은 클러스터에서 돌렸습니다.
-- **현재**: 이벤트 발행과 지연 측정 커넥터는 운영 중입니다. 분배·트리거 커넥터는 API 연동 요청으로 만든 것이라, API 호출이 더는 필요 없어지면서 함께 종료했습니다.
+- **현재**: 이벤트 발행과 지연 측정 커넥터는 운영 중입니다. 지연 측정 지표로 보면 원본 변경부터 Kafka 기록까지 평균 약 0.8초, 최대 약 1.5초입니다(7일 운영 지표, [대시보드](/2026/11/26/cdc-event-distribution-connectors.html#latency-ops)). 분배·트리거 커넥터는 API 연동 요청으로 만든 것이라, API 호출이 더는 필요 없어지면서 함께 종료했습니다.
 
 역할: Kafka Connect 클러스터(EKS·Helm)와 이미지 구성, CDC source 커넥터 구성과 오픈소스 패치, 커넥터 배포 CI, 이벤트 분배·트리거·적재·지연 측정 커넥터 설계·개발. 외부 공개용 발행 커넥터는 팀원이 개발했습니다.
 {: .meta}
@@ -18,7 +18,7 @@ author: caimask
 기간: 2023-08 ~ 2025-10 (구성 요소별 시기는 [구조](#architecture) 표)
 {: .meta}
 
-기술: Kafka · Kafka Connect · Debezium(MongoDB) · Schema Registry(Avro) · gRPC · Kubernetes(EKS) · Helm · Jenkins · CloudWatch · Datadog
+기술: Kafka · Kafka Connect · Debezium(MongoDB) · Schema Registry(Avro) · gRPC · Kubernetes(EKS) · Helm · Jenkins · CloudWatch · Grafana · Datadog
 {: .meta}
 
 <div class="summary" markdown="1">
