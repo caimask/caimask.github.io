@@ -87,7 +87,7 @@ icon: "fa-folder-open"
 
 | 사례 | 기술 | 한 일과 결과 |
 | --- | --- | --- |
-| [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 관리 웹과 수신 Lambda를 개발. 다른 조직으로 이관 |
+| [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 로그 관리 애플리케이션과 수신 Lambda를 개발. 다른 조직으로 이관 |
 | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG으로 관리. 운영 뒤 이관 |
 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만들어 분석가와 활용도 확인 중(개인 진행) |
 
