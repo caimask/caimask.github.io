@@ -19,13 +19,13 @@ icon: "fa-folder-open"
 
 | 파트 | 분야 | 기술 | 대표 사례 |
 | --- | --- | --- | --- |
-| 데이터 엔지니어링 | 데이터 플랫폼·거버넌스 | Databricks(Unity Catalog) · Terraform · Terragrunt | 권한 정책을 제안해 조직 합의를 얻고 product 8개를 표준 모듈로 운영 |
+| 데이터 엔지니어링 | 데이터 플랫폼·거버넌스 | Databricks(Unity Catalog) · Terraform · Terragrunt | 권한 정책을 제안해 조직 합의를 얻고 product(프로젝트·제품 단위) 8개를 표준 모듈로 운영 |
 | 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | CDC 이벤트 하나를 여러 서비스가 각자 소비하는 구조, 커넥터 개발과 오픈소스 패치 |
 | 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · S3 | 적재가 느려진 원인을 찾아 적재 구조를 바꿈 |
 | 데이터 엔지니어링 | 로그 수집·검증 | AWS Kinesis · Lambda · API Gateway · Glue · Athena · JSON Schema | 로그 정의서를 등록하면 검증 기준과 데이터 레이크 테이블이 함께 생기는 서비스 로그 입수 구조 |
 | 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) | 스케줄러 job을 MWAA로 옮겨 입수 대상(테이블·로그)마다 따로 실행·재시도·재처리 |
 | 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | 상품 이미지에서 OCR·생성형 AI로 검색 키워드를 뽑아 상품 약 5만 개 처리 |
-| 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | 13개국 휴일 달력과 휴일 지수 평가 절차를 만들어 분석가와 활용도 확인 |
+| 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만들어 분석가와 활용도 확인 |
 
 </div>
 
@@ -53,7 +53,7 @@ icon: "fa-folder-open"
 ### [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 
 - **한 일**: 원본 DB 변경을 Debezium으로 Kafka에 발행하고, CDC 토픽 하나를 적재·API 호출·외부 발행·지연 측정 커넥터가 각자 소비하는 구조를 EKS 위 Kafka Connect로 운영했습니다. 설정으로 안 풀리는 문제는 오픈소스 코드를 직접 고쳤습니다.
-- **결과**: 원본 변경부터 Kafka 기록까지 평균 약 0.8초입니다(7일 운영 지표). 분배·트리거 커넥터는 API 연동이 필요 없어지면서 운영을 종료했습니다.
+- **결과**: 원본 변경부터 Kafka 기록까지 평균 약 0.8초입니다(7일 운영 지표). API 연동용으로 만든 분배·트리거 커넥터는 연동이 필요 없어지면서 운영을 종료했습니다.
 
 </div>
 
@@ -63,8 +63,8 @@ icon: "fa-folder-open"
 
 ### [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
 
-- **한 일**: CDC 이벤트를 Iceberg에 적재하는 Kafka Connect sink를 만들어 운영했습니다(컬렉션 16개, 초당 약 720건). 적재가 느려지자 원인을 커밋 경합으로 짚고 buffer + Spark 배치 구조로 바꿨습니다.
-- **결과**: 한 테이블에 동시에 커밋하던 writer를 8개에서 1개로, 커밋을 몇 초마다에서 10분마다 1회로 줄였고, 변경마다 쌓이던 삭제용 파일을 없앴습니다. 분석 요구 사항이 정해지지 않아 조직 결정으로 일몰했습니다.
+- **한 일**: CDC 이벤트를 Iceberg에 적재하는 Kafka Connect sink를 만들어 운영했습니다(컬렉션 16개, 10분 표본 기준 초당 약 720건). 적재가 느려지자 원인을 커밋 경합으로 짚고 buffer + Spark 배치 구조로 바꿨습니다.
+- **결과**: 한 테이블에 동시에 커밋하던 writer를 최대 8개에서 1개로, 커밋을 몇 초마다에서 10분마다 1회로 줄였고, 변경마다 쌓이던 삭제용 파일을 없앴습니다. 분석 요구 사항이 정해지지 않아 조직 결정으로 일몰했습니다.
 
 </div>
 
@@ -88,8 +88,8 @@ icon: "fa-folder-open"
 | 사례 | 기술 | 한 일과 결과 |
 | --- | --- | --- |
 | [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 관리 웹과 수신 Lambda를 개발. 다른 조직으로 이관 |
-| [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG로 관리. 운영 뒤 이관 |
-| [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가 절차를 만들어 분석가와 활용도 확인 중(개인 진행) |
+| [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG으로 관리. 운영 뒤 이관 |
+| [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만들어 분석가와 활용도 확인 중(개인 진행) |
 
 </div>
 
@@ -101,14 +101,14 @@ icon: "fa-folder-open"
 
 | 기록 | 사례 | 내용 |
 | --- | --- | --- |
+| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 분배·API 호출·지연 측정 커넥터의 설계와 회고 |
 | [로그 정의서로 서비스 로그를 검증해 데이터 레이크에 적재하는 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html) | 로그 정의서 기반 입수 | 정의서 형식과 구조, 등록과 버전 관리, 수집과 검증, 수치 확인, 회고 |
 | [상품 이미지에서 검색 키워드를 뽑는 OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html) | 상품 이미지 키워드 추출 | 전체 구조와 역할 분담, 이미지 분할 병합, 배치 예측 전환, 출력 안정화, 회고 |
 | [글로벌 이벤트 영향도 분석의 개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html) | 글로벌 이벤트 영향도 | 개념 문서의 핵심과 원칙, 휴일 달력과 버전 관리, 지수 평가 방법, 환율 적재 |
 | [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | Databricks 정책·IaC | 정책 3가지, 관리 단위 전환, 표준 모듈 구조, 운영 중 고친 문제 |
-| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 분배·API 호출·지연 측정 커넥터의 설계와 회고 |
 | [쿠버네티스 위 Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) | 이벤트 기반 파이프라인 | 클러스터 구성, 배포 방식, 오픈소스 패치의 이유 |
 | [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) | CDC → Iceberg | 적재가 느려진 원인 분석 |
-| [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | CDC → Iceberg | 바꾼 적재 구조의 성과와 회고 |
+| [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | CDC → Iceberg | 바꾼 적재 구조의 성과와 회고 |
 | [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html) | CDC → Iceberg | 공개된 외부 사례와 비교한 회고 |
 | [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html) | MWAA 입수 파이프라인 | 전환 과정과 MWAA 구성 |
 | [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html) | MWAA 입수 파이프라인 | 대상이 늘며 생긴 부하의 분석과 회고 |
@@ -117,7 +117,7 @@ icon: "fa-folder-open"
 
 ## 기초 기술 노트 {#notes}
 
-2020년에 정리한 기술 노트를 2026년에 보강했습니다. 각 글 끝에 이후 작업에서 다시 만난 부분을 더해 위 사례와 연결했습니다.
+예전에 정리한 기술 노트를 보강했습니다. 각 글 끝에 이후 작업에서 다시 만난 부분을 더해 위 사례와 연결했습니다.
 
 <div class="table-wrap" markdown="1">
 

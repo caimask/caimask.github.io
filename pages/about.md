@@ -47,17 +47,17 @@ tags: [About, Archive]
 
 ### 현 직장 (2020-08 ~ 현재)
 
-조직 개편에 맞춰 시기마다 새 프로젝트를 맡았기 때문에, 직무명과 업무를 시기별로 나눠 적었습니다. 기간이 겹치는 구간은 새 프로젝트를 시작하면서 앞 업무를 함께 맡은 기간입니다. 기간은 사례 페이지와 같은 기준(작업 기록)입니다.
+조직 개편에 맞춰 시기마다 새 프로젝트를 맡았기 때문에, 직무명과 업무를 시기별로 나눠 적었습니다. 기간이 겹치는 구간은 새 프로젝트를 시작하면서 앞 업무를 함께 맡은 기간입니다.
 
 <div class="table-wrap" markdown="1">
 
 | 기간 | 직무 | 프로젝트와 주요 업무 |
 | --- | --- | --- |
 | 2025-07 ~ 현재 | Data Engineer | 그룹사 간 지표 공유와 데이터 교환을 위한 Databricks 통합 데이터 플랫폼 구축. 그룹사 개발자·인프라 관리자와 환경 구성·공유 방식을 협의. [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac), [글로벌 이벤트 영향도 분석](/portfolio/global-event-impact) |
-| 2025-04 ~ 2025-12 | Software Engineer | Databricks에서 GCS로 쓰는 AWS–GCP 간 데이터 이동 파이프라인, GCP Workflows 기반 데이터 변환·AI 서비스 연동 파이프라인, Vision AI와 생성형 AI로 상품 이미지에서 키워드·요약 추출. [상품 이미지 키워드 추출](/portfolio/product-image-keywords) |
+| 2025-04 ~ 2025-12 | Software Engineer | Databricks에서 GCS로 데이터를 쓰는 AWS–GCP 간 이동 파이프라인, GCP Workflows 기반 데이터 변환·AI 서비스 연동 파이프라인, Cloud Vision과 생성형 AI로 상품 이미지에서 키워드·요약 추출. [상품 이미지 키워드 추출](/portfolio/product-image-keywords) |
 | 2025-01 ~ 2025-03 | Software Engineer | Databricks에서 상품 정보 수집과 룰 기반 태그 추출, Databricks Job으로 ETL 파이프라인 구성 |
 | 2024-05 ~ 2024-09 | Software Engineer | GCP 생성형 AI 모델의 일괄 예측 파이프라인, AWS 원천 데이터로 모델 입력을 준비하는 환경, AWS–GCP 간 데이터 전송의 보안 검토와 운영 설계 |
-| 2023-08 ~ 2025-10 | Software Engineer | 데이터 저장소의 변경을 이벤트로 만들고 처리하는 환경 구성, Kafka Connect 환경 구성·운영, 커스텀 커넥터 개발. [이벤트 기반 데이터 파이프라인](/portfolio/event-driven-pipeline), [CDC → Iceberg 적재](/portfolio/cdc-iceberg-ingestion) |
+| 2023-08 ~ 현재 | Software Engineer | 데이터 저장소의 변경을 이벤트로 만들고 처리하는 환경 구성, Kafka Connect 환경 구성·운영, 커스텀 커넥터 개발. [이벤트 기반 데이터 파이프라인](/portfolio/event-driven-pipeline), [CDC → Iceberg 적재](/portfolio/cdc-iceberg-ingestion) |
 | 2020-08 ~ 2024-09 | Data Engineer | 클라이언트 로그 정의·관리 도구(입수 클라이언트 검증, 오류 감지·필터링), 정형·비정형 데이터 입수 시스템 개발·운영(적재, 스키마 관리), Redash·JupyterHub 분석 도구 제공, 장애 알람과 로그 관리. [로그 정의서 기반 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline) |
 
 </div>
