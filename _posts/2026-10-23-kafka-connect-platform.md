@@ -7,7 +7,7 @@ author: caimask
 
 이벤트 기반 데이터 파이프라인의 커넥터들이 도는 Kafka Connect 클러스터를 공용 EKS에 Helm chart로 구성하고, 공식 이미지(`confluentinc/cp-kafka-connect`)를 다시 빌드해 운영한 기록입니다. 클러스터와 배포 구조를 먼저 정리하고, 운영하면서 설정만으로는 풀리지 않아 오픈소스 코드를 직접 고친 문제 세 가지를 문제 → 원인 → 수정 → 대가 순서로 적었습니다.
 
-작성 2026-10-23 · 기간 2023-08 ~ 2025-10 · 역할: Helm chart 구성, 이미지 재빌드 구조 설계, 커넥터 배포 CI, 오픈소스 패치(Avro Converter, Debezium MongoDB 커넥터) · Confluent Platform 7.2.6 · Debezium 2.0.1
+작성 2026-10-23 · 기간 2023-08 ~ 운영 중 · 역할: Helm chart 구성, 이미지 재빌드 구조 설계, 커넥터 배포 CI, 오픈소스 패치(Avro Converter, Debezium MongoDB 커넥터) · Confluent Platform 7.2.6 · Debezium 2.0.1
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
@@ -131,7 +131,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 </div>
 
-`errors.tolerance`는 런타임의 converter·transform 단계에만 적용됩니다. 플러그인 안에서 생기는 실패는 커넥터마다 따로 다뤘습니다. 분배 커넥터는 형태가 다른 레코드를 설정으로 버리고, 트리거는 API 호출 실패를 `ErrantRecordReporter`로 DLQ에 보냅니다. 자세한 내용은 [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/11/26/cdc-event-distribution-connectors.html#distributor-failure)에 있습니다.
+`errors.tolerance`는 런타임의 converter·transform 단계에만 적용됩니다. 플러그인 안에서 생기는 실패는 커넥터마다 따로 다뤘습니다. 분배 커넥터는 형태가 다른 레코드를 설정으로 버리고, 트리거는 API 호출 실패를 `ErrantRecordReporter`로 DLQ에 보냅니다. 자세한 내용은 [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html#distributor-failure)에 있습니다.
 
 > **판단과 대가**
 >

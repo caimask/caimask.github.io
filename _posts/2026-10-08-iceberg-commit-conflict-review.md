@@ -9,7 +9,7 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 
 - **원천**: 원본 DB(처음 AWS DocumentDB, 이후 MongoDB Atlas)의 CDC 이벤트
 - **다룬 것**: "Iceberg도 이제 row lock으로 처리된다"는 당시 가정이 맞았는지, 대용량 데이터를 빠르게 적재하려면 어떤 구조가 맞는지
-- **결과**: 커넥터를 고치는 대신 buffer sink 커넥터 + Spark 배치 구조로 전환했습니다. 전환한 구조는 [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에서 다룹니다.
+- **결과**: 커넥터를 고치는 대신 buffer sink 커넥터 + Spark 배치 구조로 전환했습니다. 전환한 구조는 [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에서 다룹니다.
 - **현재**: 적재 시스템은 조직 결정에 따라 일몰했고, 이 글은 일몰 후에 쓴 회고입니다.
 
 작성 2026-10-08 · 보강 2026-10-22 · 기간 2023-08 ~ 2024-12 · 역할: 커넥터 설계·개발, buffer + Spark 배치 구조로 전환, 적재 시스템 일몰 · Iceberg 1.4.3 · Glue Catalog
@@ -28,7 +28,7 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 4. **처리량과 커밋 빈도는 별개입니다**: 대용량 적재에서 흔히 쓰는 구성은 **병렬 writer + 테이블당 단일 committer + 1~5분 커밋**입니다. 커밋 직렬화가 정하는 것은 데이터가 반영되기까지의 최소 지연이지 처리량이 아닙니다.
 5. **최적화가 감당이 안 됐던 이유**: 파일 수는 커밋 횟수에 비례하므로 커밋을 묶으면 크게 줄어듭니다. 하지만 근본 원인은 **equality delete가 파티션 없는 mirror 테이블 전체에 걸리는 것**이었으므로, bucket 파티션 추가나 MERGE 구조로의 전환에 더해 증분 컴팩션 운영이 함께 필요했습니다.
 6. **삭제 방식은 테이블 성격에 맞춰 고릅니다**: equality delete는 쓰기가 빠른 대신 읽기와 컴팩션 비용이 크고, position delete(v3에서는 deletion vector)와 copy-on-write는 쓰기 시점에 비용을 더 냅니다. 제 커넥터는 신규 insert에도 equality delete를 썼고, 이는 log 테이블에서 대부분 불필요한 비용이었습니다.
-7. **직접 구현한 이유는 당시 공식 커넥터의 공백이었습니다**: 2023년 8월에는 MongoDB 이벤트와 사내 이벤트 모델을 처리할 수 있는 공식 커넥터가 없어, getindata 커넥터를 참고해 직접 만들었습니다. 그때 `put()`마다 커밋하는 구조를 함께 가져왔고, 공식 커넥터의 **테이블당 단일 committer**가 빠졌습니다. Apache 공식 커넥터는 지금도 upsert를 지원하지 않습니다.
+7. **직접 구현한 이유는 당시 공식 커넥터의 공백이었습니다**: 직접 구현할 당시에는 MongoDB 이벤트와 사내 이벤트 모델을 처리할 수 있는 공식 커넥터가 없어, getindata 커넥터를 참고해 직접 만들었습니다. 그때 `put()`마다 커밋하는 구조를 함께 가져왔고, 공식 커넥터의 **테이블당 단일 committer**가 빠졌습니다. Apache 공식 커넥터는 지금도 upsert를 지원하지 않습니다.
 8. **실제로 적용한 것은 구조 전환입니다**: 커넥터를 고치는 대신 [buffer sink 커넥터 + Spark 배치 구조](/2026/10/15/buffer-writer-batch-review.html)로 바꿨습니다. 테이블당 커밋 주체는 최대 8개 task에서 배치 job 1개로 줄었습니다. 커밋은 몇 초마다에서 10분 윈도우마다 테이블당 1회(새 컬럼이 생기면 1회 추가)로 줄었고, equality delete는 0이 되었습니다. "append 먼저, merge는 나중에" 권장안은 이 전환으로 실현했습니다. bucket 파티션과 증분 컴팩션은 적용하지 않았고, mirror는 deletion vector 대신 copy-on-write `MERGE`로 적재합니다. 그 대가로 반영 지연은 수 초에서 최대 15~25분으로 늘었습니다.
 
 </div>
@@ -100,7 +100,7 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 - <span class="pill warn">개선</span> `RuntimeException`을 던지면 task가 FAILED로 멈췄습니다. `errors.retry.timeout`은 converter와 SMT에만 적용되고 `put()`에는 적용되지 않습니다.
 - <span class="pill warn">개선</span> `iceberg-spark-runtime`을 통째로 포함해 jar가 무거웠습니다. Iceberg 1.4.3도 오래된 버전입니다.
 
-상태: 이 항목들은 커넥터에서 고치지 않았습니다. 적재를 buffer + Spark 배치 구조로 옮겼고, 이후 적재 시스템 전체를 일몰했습니다. 그중 orphan 파일 문제는 전환 후 buffer writer가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
+상태: 이 항목들은 커넥터에서 고치지 않았습니다. 적재를 buffer + Spark 배치 구조로 옮겼고, 이후 적재 시스템 전체를 일몰했습니다. 그중 orphan 파일 문제는 전환 후 buffer sink 커넥터가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
 
 ## 2. table lock과 row lock의 실체 {#lock}
 
@@ -230,7 +230,7 @@ mirror 테이블:  v3만 남음 (v1, v2는 같은 커밋 안에서 삭제)
 - **메모리**: writer를 오래 열어 두면 `insertedRowMap`이 커밋 전까지 모든 키를 메모리에 들고 있습니다. 시간 조건과 건수 조건을 함께 걸어야 합니다.
 - **가시성 지연**: 커밋 주기만큼 쿼리에 늦게 보입니다. 주기는 하위 소비자의 SLA에 맞춰 정해야 합니다.
 - **offset 정합성**: `preCommit()`에서 Iceberg 커밋에 성공한 offset만 반환해야 합니다.
-- **키 유일성**: `__source_ts_ms_ord`가 같은 `_oid` 안에서 유일해야 이력이 보장됩니다. 그런데 제가 만든 `ts_ms + ord` 계산은 같은 초 안에서 ord가 1000을 넘으면 값이 겹칩니다(버퍼 표본에서 실제로 발생, 같은 문서 안 충돌은 0건). 전환 후 배치에도 같은 계산이 남아 있어, Buffer Writer 리뷰의 S3 항목으로 수정안을 정리했습니다(미적용).
+- **키 유일성**: `__source_ts_ms_ord`가 같은 `_oid` 안에서 유일해야 이력이 보장됩니다. 그런데 제가 만든 `ts_ms + ord` 계산은 같은 초 안에서 ord가 1000을 넘으면 값이 겹칩니다(버퍼 표본에서 실제로 발생, 같은 문서 안 충돌은 0건). 전환 후 배치에도 같은 계산이 남아 있어, 배치 적재 리뷰의 S3 항목으로 수정안을 정리했습니다(미적용).
 
 ## 4. Databricks row-level concurrency와 Iceberg의 차이 {#databricks}
 
@@ -586,7 +586,7 @@ equality delete 파일(content=2) 수가 data 파일 수에 가깝거나 더 많
 | 2023-09-19 | Tabular에 CDC/upsert용 ID 컬럼 설정 추가 (0.4.x → 0.5) |
 | 2023-11 ~ 12 | 자체 커넥터 운영 대응: create에도 delete 선행, 테이블별 병렬 처리 시도 후 원복 |
 | 2024-04-23 | Tabular에 MongoDB Debezium SMT가 처음 추가됨 |
-| 2024-04 ~ 06 | 자체 buffer sink + Spark 배치로 전환. 이때 공식 커넥터는 조사하지 않음 |
+| 2024-04 ~ 06 | 자체 buffer sink 커넥터 + Spark 배치로 전환. 이때 공식 커넥터는 조사하지 않음 |
 | 2024-11 | Apache Iceberg 1.7.0에 Kafka Connect Sink 포함. **upsert는 빠짐** |
 | 2024-12-26 | 조직 결정에 따라 적재 시스템 전체 일몰. 분석 요구 사항이 준비되지 않아 적재가 아직 필요 없다는 판단 |
 | 2026-08 | 기증 전에 있던 upsert 기능을 Apache 버전에 되살리자는 이슈([#17542](https://github.com/apache/iceberg/issues/17542))가 올라옴. 이 글을 고친 시점에 아직 열려 있음 |
@@ -675,7 +675,7 @@ sink task · 테이블별 write worker (원복으로 삭제됨)
 
 ## 9. 이 프로젝트 적용안 {#plan}
 
-아래 다섯 단계는 커넥터를 유지한다는 전제에서 정리한 적용안입니다. 실제로는 커넥터를 단계별로 고치는 대신 중장기안인 적재 구조 전환을 먼저 택해, buffer sink 커넥터 + Spark 배치 구조로 옮겼습니다. 전환한 구조와 그 검토는 [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에 있습니다. 각 단계 끝에 실제 상태를 적었습니다.
+아래 다섯 단계는 커넥터를 유지한다는 전제에서 정리한 적용안입니다. 실제로는 커넥터를 단계별로 고치는 대신 중장기안인 적재 구조 전환을 먼저 택해, buffer sink 커넥터 + Spark 배치 구조로 옮겼습니다. 전환한 구조와 그 검토는 [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에 있습니다. 각 단계 끝에 실제 상태를 적었습니다.
 
 <div class="steps" markdown="1">
 
@@ -711,7 +711,7 @@ major mirror 테이블에 같이 쓰는 snapshot 커넥터와 upsert-major 커�
 
 `partial-progress`를 켠 증분 컴팩션을 1~2시간마다, 스냅샷 만료를 하루 1회 실행하는 안이었습니다. 7장 참고.
 
-상태: 적용하지 않았습니다. 전환으로 equality delete가 없어져 7장에서 다룬 컴팩션 부담의 주원인은 사라졌습니다. 다만 파티션 없는 copy-on-write mirror와 10분 단위 log 파티션은 Buffer Writer 리뷰에서 새 개선 항목으로 정리했고, 아직 적용 전입니다.
+상태: 적용하지 않았습니다. 전환으로 equality delete가 없어져 7장에서 다룬 컴팩션 부담의 주원인은 사라졌습니다. 다만 파티션 없는 copy-on-write mirror와 10분 단위 log 파티션은 배치 적재 리뷰에서 새 개선 항목으로 정리했고, 아직 적용 전입니다.
 
 </div>
 
@@ -761,7 +761,7 @@ log 테이블은 공식 Iceberg Kafka Connect Sink 또는 Flink로 append합니�
 
 ### 구조 전환으로 실현한 것
 
-커넥터를 고치는 대신 buffer sink 커넥터 + Spark 배치 구조로 전환한 결과입니다. 값은 [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) 2장과 8장에 있습니다.
+커넥터를 고치는 대신 buffer sink 커넥터 + Spark 배치 구조로 전환한 결과입니다. 값은 [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) 2장과 8장에 있습니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -798,7 +798,7 @@ log 테이블은 공식 Iceberg Kafka Connect Sink 또는 Flink로 append합니�
 
 > **대가로 내준 것**
 >
-> 반영 지연: 커넥터를 유지하며 커밋을 묶는 안에서는 수 초 → 1~5분으로 예상했습니다. 실제 전환 후에는 **최대 15~25분**(윈도우 10분 + 대기 5분 + 실행 시간)입니다. (5장, Buffer Writer 리뷰 2장)
+> 반영 지연: 커넥터를 유지하며 커밋을 묶는 안에서는 수 초 → 1~5분으로 예상했습니다. 실제 전환 후에는 **최대 15~25분**(윈도우 10분 + 대기 5분 + 실행 시간)입니다. (5장, 배치 적재 리뷰 2장)
 {: .callout .warn}
 
 > **측정 방법**

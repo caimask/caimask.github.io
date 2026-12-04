@@ -1,6 +1,6 @@
 ---
 layout: post
-title: Buffer Writer 배치 적재 리뷰
+title: buffer sink 커넥터 + Spark 배치 적재 리뷰
 tags: [Iceberg, Kafka Connect, Spark]
 author: caimask
 ---
@@ -11,7 +11,7 @@ Kafka Connect upsert 커넥터의 커밋 경합을 피하려고 제가 설계·�
 - **다룬 것**: 전환으로 얻은 결과, 사후 검토에서 찾은 결함과 각각의 개선 방향
 - **현재**: 분석 요구 사항이 준비되지 않은 상태에서 적재 시스템을 계속 운영할 필요는 없다는 조직 결정에 따라, 이 구조를 포함한 적재 시스템 전체를 일몰했습니다. 그래서 아래 개선안은 운영 중인 시스템에 적용할 계획이 아니라, 같은 구조를 다시 만들 때 먼저 고칠 항목입니다.
 
-작성 2026-10-15 · 기간 2024-04 ~ 2024-12, 회고 2026-10 · 역할: buffer sink 커넥터와 Spark 배치(`batch-writer`) 설계·개발, 커넥터 구조에서의 전환, 적재 시스템 일몰 · Parquet 1.13.1 · PySpark 3.5.0 · Kyuubi
+작성 2026-10-15 · 기간 2024-04 ~ 2024-12, 회고 2026-10 · 역할: buffer sink 커넥터(`buffer_writer`)와 Spark 배치(`batch-writer`) 설계·개발, 커넥터 구조에서의 전환, 적재 시스템 일몰 · Parquet 1.13.1 · PySpark 3.5.0 · Kyuubi
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
@@ -22,11 +22,11 @@ Kafka Connect upsert 커넥터의 커밋 경합을 피하려고 제가 설계·�
 ## 요약 {#tldr}
 
 1. **전환은 목표를 달성했습니다.** 테이블당 커밋 주체가 최대 8개 task에서 배치 job 하나로 줄었고, 커밋은 10분 윈도우마다 테이블당 1회(새 컬럼이 생기면 1회 추가)로 줄었습니다. equality delete도 없어졌습니다. 앞 문서에서 정리한 "append 먼저, merge는 나중에" 패턴을 그대로 옮긴 구조입니다.
-2. **사후 검토에서 찾은 가장 큰 위험은 buffer_writer가 쓴 파일을 배치가 가져가는 지점입니다.** 배치가 파일이 다 올라왔는지 확인하지 않고, 현재 시각이 윈도우 끝을 지나면 윈도우가 끝났다고 보고 처리한 뒤 checkpoint를 갱신하도록 만들었습니다. 그런데 버퍼 파일은 "다음 윈도우의 레코드가 도착해야" 완성되고, 지연된 이벤트는 이미 처리된 과거 윈도우 경로에 나중에 쓰입니다. 이렇게 늦게 도착한 파일은 다시 처리되지 않아 Iceberg에서 누락될 수 있습니다.
+2. **사후 검토에서 찾은 가장 큰 위험은 buffer sink 커넥터가 쓴 파일을 배치가 가져가는 지점입니다.** 배치가 파일이 다 올라왔는지 확인하지 않고, 현재 시각이 윈도우 끝을 지나면 윈도우가 끝났다고 보고 처리한 뒤 checkpoint를 갱신하도록 만들었습니다. 그런데 버퍼 파일은 "다음 윈도우의 레코드가 도착해야" 완성되고, 지연된 이벤트는 이미 처리된 과거 윈도우 경로에 나중에 쓰입니다. 이렇게 늦게 도착한 파일은 다시 처리되지 않아 Iceberg에서 누락될 수 있습니다.
 3. **정합성 결함 세 가지를 찾았고, 각각의 수정안을 정리했습니다(미적용).**
    - mirror `MERGE`의 원본을 고르는 쿼리가 컬럼별 `max`를 따로 구해서, 일부 변경이 반영되지 않을 수 있습니다.
    - `__source_ts_ms_ord = ts_ms + ord`는 같은 초 안에서 ord가 1000을 넘으면 순서가 뒤바뀌거나 값이 겹칩니다. Java 커넥터에도 같은 계산을 넣었습니다.
-   - buffer_writer는 레코드 타임스탬프의 순서가 뒤바뀌면 아직 S3에 올리지 않은 레코드의 offset까지 커밋합니다.
+   - buffer sink 커넥터는 레코드 타임스탬프의 순서가 뒤바뀌면 아직 S3에 올리지 않은 레코드의 offset까지 커밋합니다.
 4. **시간이 갈수록 느려지는 구조도 찾았습니다(미적용).**
    - mirror `MERGE`가 log 테이블 전체를 스캔합니다.
    - mirror를 파티션 없는 copy-on-write 테이블로 만들어서, 바뀐 행이 든 파일을 매번 다시 씁니다.
@@ -41,7 +41,7 @@ Kafka Connect upsert 커넥터의 커밋 경합을 피하려고 제가 설계·�
 1. [전환된 구조](#flow)
 2. [전환 방향 평가](#eval)
 3. [핵심 위험: 윈도우 완료 판단](#handoff)
-4. [buffer_writer 검토](#buffer)
+4. [buffer sink 커넥터 검토](#buffer)
 5. [batch-writer 검토](#batch)
 6. [개선안과 코드 예시](#fix)
 7. [우선순위](#plan)
@@ -66,7 +66,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
   → checkpoint 쓰기 (S3 json)
 ```
 
-운영 설정 기준입니다. dev 기본값은 1시간 윈도우(`%Y%m%d%H`, `3600000`)이고, prod 버퍼 커넥터는 10분(`YYYYMMddHHmm`, `600000`)입니다. 배치의 prod 값은 별도 배포 저장소에서 관리합니다. 두 설정의 윈도우 단위와 포맷은 반드시 같아야 합니다.
+운영 설정 기준입니다. dev 기본값은 1시간 윈도우(`%Y%m%d%H`, `3600000`)이고, prod buffer sink 커넥터는 10분(`YYYYMMddHHmm`, `600000`)입니다. 배치의 prod 값은 별도 배포 저장소에서 관리합니다. 두 설정의 윈도우 단위와 포맷은 반드시 같아야 합니다.
 
 ### 한 윈도우의 규모 (표본)
 
@@ -88,7 +88,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 
 <div class="table-wrap" markdown="1">
 
-| 항목 | 이전: Iceberg upsert 커넥터 | 현재: buffer + Spark 배치 |
+| 항목 | 이전: Iceberg upsert 커넥터 | 전환 후: buffer + Spark 배치 |
 | --- | --- | --- |
 | 테이블당 커밋 주체 | 최대 8개 task | <span class="pill ok">1</span> 배치 job (CronJob `Forbid`) |
 | 커밋 빈도 | 몇 초마다 | <span class="pill ok">10분마다</span> 윈도우마다 테이블당 1회(log는 `overwritePartitions`, mirror는 `MERGE`). 새 컬럼이 생긴 윈도우는 `ALTER TABLE`로 1회 추가. 밀린 윈도우를 따라잡을 때는 처리한 윈도우 수만큼 |
@@ -117,7 +117,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 
 | 컴포넌트 | 윈도우 W 파일을 완성하거나 처리하는 시점 |
 | --- | --- |
-| buffer_writer (`record` 모드) | 그 Kafka 파티션에 **W 다음 윈도우의 레코드가 도착했을 때** 파일을 닫고 업로드 |
+| buffer sink 커넥터 (`record` 모드) | 그 Kafka 파티션에 **W 다음 윈도우의 레코드가 도착했을 때** 파일을 닫고 업로드 |
 | batch-writer | **현재 시각이 W 종료 후 약 5분을 지났을 때** 경로를 읽고 checkpoint를 W로 갱신 |
 
 </div>
@@ -132,8 +132,8 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 
 같은 일이 다음 상황에서도 생깁니다.
 
-- **버퍼 커넥터의 지연이나 재시작**: 컨슈머 lag이 쌓이면, 과거 timestamp의 레코드가 이미 처리된 윈도우 경로에 나중에 써집니다.
-- **버퍼 커넥터 장애**: 해당 시간대 경로가 없으면 배치 job이 "Partition is not Exist"로 건너뛰는데도, checkpoint는 다음 윈도우로 넘어갑니다.
+- **buffer sink 커넥터의 지연이나 재시작**: 컨슈머 lag이 쌓이면, 과거 timestamp의 레코드가 이미 처리된 윈도우 경로에 나중에 써집니다.
+- **buffer sink 커넥터 장애**: 해당 시간대 경로가 없으면 배치 job이 "Partition is not Exist"로 건너뛰는데도, checkpoint는 다음 윈도우로 넘어갑니다.
 - **Kafka 파티션 간 진행 차이**: 한 파티션만 파일을 올려도 경로가 존재하므로, 배치는 윈도우를 완료로 간주합니다.
 
 > **영향**
@@ -161,7 +161,7 @@ S3에서 `LastModified`가 "해당 윈도우를 배치가 처리한 시각"보�
 
 | 구간 | 운영 중 감시 |
 | --- | --- |
-| 버퍼 커넥터 | Kafka Connect의 JMX 지표를 EKS의 Datadog 플러그인으로 수집하고, Datadog 대시보드와 알람으로 감시 |
+| buffer sink 커넥터 | Kafka Connect의 JMX 지표를 EKS의 Datadog 플러그인으로 수집하고, Datadog 대시보드와 알람으로 감시 |
 | Spark 배치 | 프로젝트에서 운영하는 EKS 작업 컨테이너(Spark 작업 포함)의 실행 상태를 대시보드와 알람으로 감시 |
 | 입수 이벤트 → 버퍼 | 이벤트 수를 세어 맞는지 로그로 출력 |
 | 버퍼 → Iceberg | 세지 않음 |
@@ -172,7 +172,7 @@ S3에서 `LastModified`가 "해당 윈도우를 배치가 처리한 시각"보�
 
 그래서 작업이 멈추거나 실패하는 경우는 알람으로 잡혔지만, 작업이 성공한 채 늦게 올라온 버퍼 파일을 건너뛰는 누락(B1, S1)은 어떤 지표에도 드러나지 않았습니다. 이 결함을 운영 중이 아니라 회고에서 찾은 이유입니다. 같은 구조를 다시 만든다면 위의 버퍼 대비 log 건수 비교를 첫날부터 윈도우마다 돌리겠습니다.
 
-## 4. buffer_writer 검토 {#buffer}
+## 4. buffer sink 커넥터 검토 {#buffer}
 
 아래 항목은 모두 사후 검토에서 찾은 것이고, 개선안은 정리만 했을 뿐 아직 적용하지 않았습니다.
 
@@ -182,7 +182,7 @@ S3에서 `LastModified`가 "해당 윈도우를 배치가 처리한 시각"보�
 
 ### <span class="pill bad">높음</span> <span class="id">B1</span> record 모드는 레코드가 더 들어오지 않는 파티션의 파일을 닫지 않습니다
 
-버퍼 커넥터 파티션 writer (record 모드 쓰기 경로)
+buffer sink 커넥터 파티션 writer (record 모드 쓰기 경로)
 {: .where}
 
 record 모드의 쓰기 함수가 다음 윈도우의 레코드가 와야만 파일을 닫고 커밋하도록 만들었습니다. 트래픽이 끊긴 파티션의 마지막 윈도우 파일은 계속 열려 있고, 그동안 offset도 커밋되지 않습니다. 3장 누락 문제의 직접 원인입니다. `fusion` 모드에는 빈 `put()` 호출 때 오래된 윈도우를 닫는 로직을 넣었지만, 운영 설정은 `record`입니다.
@@ -195,7 +195,7 @@ record 모드의 쓰기 함수가 다음 윈도우의 레코드가 와야만 파
 
 ### <span class="pill bad">높음</span> <span class="id">B2</span> 타임스탬프 순서가 뒤바뀌면 업로드 전 레코드까지 offset이 커밋됩니다
 
-버퍼 커넥터 파티션 writer (윈도우 계산, 파일 커밋)
+buffer sink 커넥터 파티션 writer (윈도우 계산, 파일 커밋)
 {: .where}
 
 버퍼 쓰기 함수는 레코드마다 현재 윈도우를 그 레코드의 timestamp로 다시 계산합니다. 그래서 timestamp가 이전 윈도우로 돌아간 레코드가 오면 윈도우별 writer가 동시에 여러 개 열립니다. 이 상태에서 파일을 커밋할 때 한 윈도우의 파일만 닫으면서도, 커밋할 offset은 "방금 받은 레코드의 offset + 1"로 설정하도록 만들었습니다. 이 값은 아직 열려 있는 다른 윈도우 writer에 들어 있는 레코드의 offset보다 클 수 있습니다. 그 뒤 재시작하거나 리밸런싱되면 열린 writer는 abort되고, offset은 이미 넘어갔으므로 그 레코드들은 유실됩니다.
@@ -262,7 +262,7 @@ writer 하나가 Parquet row group(기본 128MB까지)과 S3 part 버퍼(5MB 이
 
 ## 5. batch-writer 검토 {#batch}
 
-buffer_writer와 마찬가지로, 아래 항목의 개선안은 정리만 했고 아직 적용하지 않았습니다.
+buffer sink 커넥터와 마찬가지로, 아래 항목의 개선안은 정리만 했고 아직 적용하지 않았습니다.
 
 <div class="findings" markdown="1">
 
@@ -445,8 +445,8 @@ CronJob 설정, 배치 모니터
 
 윈도우 방식을 유지한다면 최소한 다음이 필요합니다.
 
-- buffer_writer가 레코드 유입이 끊긴 파티션의 파일을 시간 기준으로 닫도록 합니다(`fusion` 모드의 빈 배치 처리를 `record` 모드에도 적용).
-- 배치가 윈도우 W를 처리하기 전에, 모든 파티션의 버퍼 커넥터 커밋 offset이 W 종료 이후 레코드까지 진행됐는지 확인합니다.
+- buffer sink 커넥터가 레코드 유입이 끊긴 파티션의 파일을 시간 기준으로 닫도록 합니다(`fusion` 모드의 빈 배치 처리를 `record` 모드에도 적용).
+- 배치가 윈도우 W를 처리하기 전에, 모든 파티션의 buffer sink 커넥터 커밋 offset이 W 종료 이후 레코드까지 진행됐는지 확인합니다.
 - 경로가 없을 때는 checkpoint를 갱신하지 않고 알람을 냅니다.
 
 ### B2: offset은 열린 writer 중 가장 작은 offset 직전까지만
@@ -632,7 +632,7 @@ S6 merge-on-read 전환 + 컴팩션(앞 문서 7장), 또는 `bucket(id_id)`. �
 
 > **측정 방법**
 >
-> 3장의 버퍼 대비 log 건수 비교를 윈도우마다 자동으로 돌리면, 누락이 0인지를 매일 확인하는 지표가 됩니다. 여기에 버퍼 데이터의 `max(source.ord)`, MERGE 실행 시간 추이, 실행별 실패 테이블 수를 함께 기록할 계획입니다.
+> 3장의 버퍼 대비 log 건수 비교를 윈도우마다 자동으로 돌리면, 누락이 0인지를 매일 확인하는 지표가 됩니다. 여기에 버퍼 데이터의 `max(source.ord)`, MERGE 실행 시간 추이, 실행별 실패 테이블 수를 함께 기록하면 됩니다.
 {: .callout .info}
 
 * * *

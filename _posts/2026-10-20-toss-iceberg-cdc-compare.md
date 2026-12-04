@@ -11,7 +11,7 @@ author: caimask
 - **다룬 것**: 제 커넥터에 토스 방식을 적용했다면 어디를 바꿨을지
 - **전제**: 적재 시스템을 일몰한 뒤 토스 글을 읽고 쓴 글입니다. 그래서 4~6장의 구현 경로는 "커넥터를 유지했다면"을 가정한 설계 검토이고, 적용하지 않았습니다.
 
-작성 2026-10-20 · 역할: 커넥터 설계·개발, buffer + 배치 구조로 전환, 적재 시스템 일몰 · 원문 2025-09-10 · 토스증권 Realtime Data Team · 연관: 커밋 경합 리뷰 · Buffer Writer 배치 적재 리뷰
+작성 2026-10-20 · 역할: 커넥터 설계·개발, buffer + 배치 구조로 전환, 적재 시스템 일몰 · 원문 2025-09-10 · 토스증권 Realtime Data Team · 연관: 커밋 경합 리뷰 · buffer sink 커넥터 + Spark 배치 적재 리뷰
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
@@ -300,7 +300,7 @@ private boolean internalPosDelete(StructLike key) {
 ### 함께 정리할 것
 
 - **major mirror 테이블의 이중 writer**: snapshot 커넥터와 cdc upsert 커넥터를 시간으로 분리하거나, snapshot은 별도 테이블로 적재한 뒤 Spark `MERGE`로 반영할 계획입니다.
-- **`__source_ts_ms_ord` 인코딩**(Buffer Writer 리뷰 S3): 같은 계산이 이 커넥터의 이벤트 변환기에도 있습니다.
+- **`__source_ts_ms_ord` 인코딩**(배치 적재 리뷰 S3): 같은 계산이 이 커넥터의 이벤트 변환기에도 있습니다.
 - **실패 시 writer abort**: 커밋 전에 예외가 나면 열린 writer와 교체된 writer의 파일을 모두 `abort()`해서 고아 파일을 남기지 않도록 합니다.
 - **컴팩션**: 커밋을 묶어도 equality delete는 계속 생깁니다. 「커밋 경합 리뷰」 7장의 증분 컴팩션을 함께 운영해야 합니다. 토스 글 댓글에서도 컴팩션 비용이 미해결 질문으로 남아 있습니다.
 
@@ -330,7 +330,7 @@ private boolean internalPosDelete(StructLike key) {
 | 요구사항 | 적합한 방식 |
 | --- | --- |
 | mirror 반영 지연 5~10분 이내 | 커넥터 1단계 (토스 방식). equality delete가 생기므로 컴팩션 운영 필수 |
-| 반영 지연 15~30분 허용, 읽기 성능과 단순한 테이블 상태가 중요 | buffer + Spark 배치. 「Buffer Writer 배치 적재 리뷰」에서 정리한 파일 인계·정합성 개선안(미적용)을 먼저 적용 |
+| 반영 지연 15~30분 허용, 읽기 성능과 단순한 테이블 상태가 중요 | buffer + Spark 배치. 「buffer sink 커넥터 + Spark 배치 적재 리뷰」에서 정리한 파일 인계·정합성 개선안(미적용)을 먼저 적용 |
 | 이력 테이블(log)만 실시간, mirror는 주기적 | log는 Apache 공식 커넥터(append, exactly-once), mirror는 log에서 Spark `MERGE`. 버퍼 S3 계층과 윈도우 파일 인계 문제가 사라짐 |
 | 테이블당 커밋 1회, exactly-once, 다수 토픽 통합 | 커넥터 2단계 또는 Tabular 포크 |
 
@@ -393,4 +393,4 @@ private boolean internalPosDelete(StructLike key) {
 - [Apache Iceberg Spec: Row-level Deletes (sequence number 적용 규칙)](https://iceberg.apache.org/spec/#row-level-deletes)
 - [databricks/iceberg-kafka-connect](https://github.com/databricks/iceberg-kafka-connect) (토스가 사용한 커넥터, 구 tabular-io, 유지보수 중단)
 - [apache/iceberg: kafka-connect](https://github.com/apache/iceberg/tree/main/kafka-connect) · [문서](https://iceberg.apache.org/docs/latest/kafka-connect/)
-- 연관 문서: [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) · [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)
+- 연관 문서: [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) · [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)
