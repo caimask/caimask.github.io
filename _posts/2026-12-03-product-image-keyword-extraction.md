@@ -56,14 +56,14 @@ author: caimask
 
 <div class="table-wrap" markdown="1">
 
-| 순서 | 단계 | 실행 | 하는 일 | 맡은 사람 |
+| 순서 | 단계 | 실행 | 하는 일 | 담당자 |
 | --- | --- | --- | --- | --- |
 | 1 | 상품 정보 수집 | Databricks job (매일) | 상품 정보를 BigQuery에 반영하고 Workflows 실행 | 팀원 |
-| 2 | 대상 선정 | Cloud Run job | 최근 3일 안에 바뀐 상품을 이전 결과와 비교해 고름 | 팀원 (Workflows 연결은 저) |
-| 3 | 이미지 병합 | Cloud Run job (task 4개) | 상세 이미지를 받아 이어 붙이고 GCS에 저장 | 팀원이 만들고, 분할·겹침은 제가 바꿈 |
-| 4 | OCR과 요청 생성 | Cloud Run job (task 4개) | Cloud Vision으로 글자를 읽고 Gemini 요청을 BigQuery에 기록 | 저 |
-| 5 | 배치 예측 | Cloud Run job | Vertex AI 배치 예측 제출, 결과 JSON을 키워드·요약으로 풀기 | 저 |
-| 6 | 결과 반영 | Cloud Run job → Databricks job | 최종 테이블에 MERGE하고 Databricks 쪽으로 옮김 | 팀원 (job 빌드는 저) |
+| 2 | 대상 선정 | Cloud Run job | 최근 3일 안에 바뀐 상품을 이전 결과와 비교해 고름 | 팀원 (Workflows 연결은 본인) |
+| 3 | 이미지 병합 | Cloud Run job (task 4개) | 상세 이미지를 받아 이어 붙이고 GCS에 저장 | 팀원이 만들고, 분할·겹침은 본인이 바꿈 |
+| 4 | OCR과 요청 생성 | Cloud Run job (task 4개) | Cloud Vision으로 글자를 읽고 Gemini 요청을 BigQuery에 기록 | 본인 |
+| 5 | 배치 예측 | Cloud Run job | Vertex AI 배치 예측 제출, 결과 JSON을 키워드·요약으로 풀기 | 본인 |
+| 6 | 결과 반영 | Cloud Run job → Databricks job | 최종 테이블에 MERGE하고 Databricks 쪽으로 옮김 | 팀원 (job 빌드는 본인) |
 
 </div>
 
