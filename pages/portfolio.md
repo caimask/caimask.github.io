@@ -22,6 +22,7 @@ icon: "fa-folder-open"
 | 데이터 엔지니어링 | 데이터 플랫폼·거버넌스 | Databricks(Unity Catalog) · Terraform · Terragrunt | 권한 정책을 제안해 조직 합의를 얻고 product 8개를 표준 모듈로 운영 |
 | 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | CDC 이벤트 하나를 여러 서비스가 각자 소비하는 구조, 커넥터 개발과 오픈소스 패치 |
 | 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · S3 | 적재가 느려진 원인을 찾아 적재 구조를 바꿈 |
+| 데이터 엔지니어링 | 로그 수집·검증 | AWS Kinesis · Lambda · API Gateway · Glue · Athena · JSON Schema | 로그 정의서를 등록하면 검증 기준과 데이터 레이크 테이블이 함께 생기는 서비스 로그 입수 구조 |
 | 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) | 스케줄러 job을 MWAA로 옮겨 입수 대상(테이블·로그)마다 따로 실행·재시도·재처리 |
 | 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | 상품 이미지에서 OCR·생성형 AI로 검색 키워드를 뽑아 상품 약 5만 개 처리 |
 | 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | 13개국 휴일 달력과 휴일 지수 평가 절차를 만들어 분석가와 활용도 확인 |
@@ -86,6 +87,7 @@ icon: "fa-folder-open"
 
 | 사례 | 기술 | 한 일과 결과 |
 | --- | --- | --- |
+| [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 관리 웹과 수신 Lambda를 개발. 다른 조직으로 이관 |
 | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG로 관리. 운영 뒤 이관 |
 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가 절차를 만들어 분석가와 활용도 확인 중(개인 진행) |
 
@@ -99,6 +101,7 @@ icon: "fa-folder-open"
 
 | 기록 | 사례 | 내용 |
 | --- | --- | --- |
+| [로그 정의서로 서비스 로그를 검증해 데이터 레이크에 적재하는 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html) | 로그 정의서 기반 입수 | 정의서 형식과 구조, 등록과 버전 관리, 수집과 검증, 수치 확인, 회고 |
 | [상품 이미지에서 검색 키워드를 뽑는 OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html) | 상품 이미지 키워드 추출 | 전체 구조와 역할 분담, 이미지 분할 병합, 배치 예측 전환, 출력 안정화, 회고 |
 | [글로벌 이벤트 영향도 분석의 개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html) | 글로벌 이벤트 영향도 | 개념 문서의 핵심과 원칙, 휴일 달력과 버전 관리, 지수 평가 방법, 환율 적재 |
 | [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | Databricks 정책·IaC | 정책 3가지, 관리 단위 전환, 표준 모듈 구조, 운영 중 고친 문제 |

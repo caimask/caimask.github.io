@@ -58,7 +58,7 @@ tags: [About, Archive]
 | 2025-01 ~ 2025-03 | Software Engineer | Databricks에서 상품 정보 수집과 룰 기반 태그 추출, Databricks Job으로 ETL 파이프라인 구성 |
 | 2024-05 ~ 2024-09 | Software Engineer | GCP 생성형 AI 모델의 일괄 예측 파이프라인, AWS 원천 데이터로 모델 입력을 준비하는 환경, AWS–GCP 간 데이터 전송의 보안 검토와 운영 설계 |
 | 2023-08 ~ 2025-10 | Software Engineer | 데이터 저장소의 변경을 이벤트로 만들고 처리하는 환경 구성, Kafka Connect 환경 구성·운영, 커스텀 커넥터 개발. [이벤트 기반 데이터 파이프라인](/portfolio/event-driven-pipeline), [CDC → Iceberg 적재](/portfolio/cdc-iceberg-ingestion) |
-| 2020-08 ~ 2024-09 | Data Engineer | 클라이언트 로그 정의·관리 도구(입수 클라이언트 검증, 오류 감지·필터링), 정형·비정형 데이터 입수 시스템 개발·운영(적재, 스키마 관리), Redash·JupyterHub 분석 도구 제공, 장애 알람과 로그 관리. [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline) |
+| 2020-08 ~ 2024-09 | Data Engineer | 클라이언트 로그 정의·관리 도구(입수 클라이언트 검증, 오류 감지·필터링), 정형·비정형 데이터 입수 시스템 개발·운영(적재, 스키마 관리), Redash·JupyterHub 분석 도구 제공, 장애 알람과 로그 관리. [로그 정의서 기반 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline) |
 
 </div>
 
