@@ -5,7 +5,12 @@ tags: [Kafka Connect, Kubernetes, Helm, Debezium, Docker]
 author: caimask
 ---
 
-이벤트 기반 데이터 파이프라인의 커넥터들이 도는 Kafka Connect 클러스터를 공용 EKS에 Helm chart로 구성하고, 공식 이미지(`confluentinc/cp-kafka-connect`)를 다시 빌드해 운영한 기록입니다. 클러스터와 배포 구조를 먼저 정리하고, 운영하면서 설정만으로는 풀리지 않아 오픈소스 코드를 직접 고친 문제 세 가지를 문제 → 원인 → 수정 → 대가 순서로 적었습니다.
+이벤트 기반 데이터 파이프라인의 커넥터들이 도는 Kafka Connect 클러스터를 구성하고 운영한 기록입니다.
+
+- **구성**: 공용 EKS에 Helm chart로 클러스터를 띄우고, 공식 이미지(`confluentinc/cp-kafka-connect`)를 다시 빌드해 썼습니다.
+- **오픈소스 패치**: 설정만으로 풀리지 않은 문제 세 가지를, Avro Converter와 Debezium MongoDB 커넥터 두 곳의 코드를 직접 고쳐 풀었습니다.
+- **현재**: 클러스터는 지금도 운영 중입니다.
+- **이 글**: 클러스터와 배포 구조를 먼저 정리하고, 패치는 문제 → 원인 → 수정 → 대가 순서로 적었습니다.
 
 작성 2026-10-23 · 기간 2023-08 ~ 운영 중 · 역할: Helm chart 구성, 이미지 재빌드 구조 설계, 커넥터 배포 CI, 오픈소스 패치(Avro Converter, Debezium MongoDB 커넥터) · Confluent Platform 7.2.6 · Debezium 2.0.1
 {: .meta}
@@ -30,9 +35,9 @@ author: caimask
 
 1. [클러스터 구성](#cluster)
 2. [커넥터 배포](#deploy)
-3. [패치 1: JSON 로그](#json-log)
-4. [패치 2: Schema Registry 일시 실패를 재시도로](#avro-retry)
-5. [패치 3: Debezium MongoDB 필드 필터](#debezium-filter)
+3. [로그를 JSON으로 출력(jar 추가)](#json-log)
+4. [패치 1: Schema Registry 일시 실패를 재시도로](#avro-retry)
+5. [패치 2: Debezium MongoDB 필드 필터](#debezium-filter)
 6. [패치를 관리한 방식과 대가](#patch-cost)
 7. [남은 과제](#next)
 
@@ -91,7 +96,7 @@ Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisru
 
 `PUT .../config`는 멱등이라 같은 설정을 여러 번 배포해도 결과가 같습니다. CDC source 커넥터는 deploy 단계에서 출력 토픽의 스키마를 Schema Registry에 먼저 등록하도록 했습니다. 등록 대상 토픽은 설정 파일의 토픽 라우팅 정규식에서 뽑아내므로, 수집 대상을 추가할 때 설정 한 곳만 고치면 됩니다.
 
-## 3. 패치 1: 로그를 JSON으로 출력 {#json-log}
+## 3. 로그를 JSON으로 출력(jar 추가) {#json-log}
 
 공용 EKS의 로그는 로그 플랫폼으로 수집되는데, 비용과 필드 검색을 위해 JSON 형식으로 출력하라는 가이드가 있었습니다. Kafka Connect는 log4j 1.x를 쓰므로 `JSONEventLayoutV1`(logstash jsonevent-layout)과 그 의존성 jar 두 개(commons-lang, json-smart)를 worker classpath에 넣고, layout 지정은 ConfigMap으로 했습니다.
 
@@ -101,7 +106,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 코드 수정은 없고 jar만 더했습니다. jar는 이미지에, 설정은 ConfigMap에 두어서 layout이나 로그 레벨을 바꿀 때 이미지를 다시 빌드하지 않습니다.
 
-## 4. 패치 2: Schema Registry 일시 실패를 재시도로 {#avro-retry}
+## 4. 패치 1: Schema Registry 일시 실패를 재시도로 {#avro-retry}
 
 **발견** Schema Registry에 접근하지 못해 커넥터 task가 `FAILED`로 내려가는 일이 반복됐습니다. 서버가 죽은 것이 아니라 공용 Schema Registry의 동시 접근 한도 때문에 생기는 일시적인 실패라 다시 시도하면 성공했지만, task가 내려가서 사람이 재시작해야 했습니다.
 
@@ -138,7 +143,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 > 런타임의 재시도 정책을 바꾸거나 커넥터마다 재시작 스크립트를 두는 대신, 예외를 분류하는 한 곳만 고쳤습니다. 런타임이 이미 가진 재시도·타임아웃·DLQ 설정을 그대로 쓸 수 있기 때문입니다. 대가로, 스키마가 실제로 맞지 않는 영구 실패도 일시 실패와 구분하지 않고 10초 동안 재시도한 뒤 실패합니다. 네트워크 계열 예외만 골라 `RetriableException`으로 바꾸는 편이 더 정확하지만, 당시에는 영구 실패가 드물고 10초 지연은 감수할 만하다고 판단했습니다.
 {: .callout .info}
 
-## 5. 패치 3: Debezium MongoDB 필드 필터 {#debezium-filter}
+## 5. 패치 2: Debezium MongoDB 필드 필터 {#debezium-filter}
 
 **배경** MongoDB CDC 이벤트에는 문서 전체가 실려서, 큰 본문 필드가 있는 컬렉션은 메시지가 매우 커졌습니다. 다운스트림 처리에는 그 필드의 값이 아니라 **어떤 필드가 바뀌었는지**만 필요했습니다. Debezium의 `field.exclude.list`로 이 필드를 빼려고 했는데 두 가지 문제가 있었습니다.
 
@@ -191,6 +196,6 @@ updatedFields 처리 (custom.empty.updated.fields = true 일 때)
 
 ## 7. 남은 과제 {#next}
 
-- **버전 업그레이드 시 패치 이식**: 런타임(7.2)과 Debezium(2.0)을 올리려면 두 패치를 새 버전에 다시 적용해야 합니다. 상위 버전에서 같은 문제가 고쳐졌는지 먼저 보고, 남는 패치만 옮기는 것이 순서입니다.
+- **버전 업그레이드 시 패치 이식**: 런타임(7.2)과 Debezium(2.0)을 올리려면 두 패치(Avro Converter, Debezium)를 새 버전에 다시 적용해야 합니다. 상위 버전에서 같은 문제가 고쳐졌는지 먼저 보고, 남는 패치만 옮기는 것이 순서입니다.
 - **init container 설치의 외부 의존**: pod가 뜰 때마다 Confluent Hub와 Maven 저장소에 접근하므로, 저장소 장애가 worker 재시작 실패로 이어질 수 있습니다. 릴리스 버전 플러그인은 이미지에 넣고 개발 중인 커넥터만 시작 시 설치하는 방식으로 나누는 편이 낫다고 봅니다.
 - **영구 실패의 재시도**: Avro Converter 패치를 네트워크 계열 예외에만 적용하도록 좁히면, 스키마 불일치는 바로 실패해 원인을 더 빨리 드러냅니다.
