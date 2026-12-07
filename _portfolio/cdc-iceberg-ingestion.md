@@ -44,7 +44,7 @@ CDC 이벤트를 Kafka에서 Apache Iceberg로 적재하는 Kafka Connect sink�
 | 당시 가정 | 확인한 사실 | 그래서 한 일 |
 | --- | --- | --- |
 | table lock 때문에 느리고, "Iceberg도 row lock이 된다"면 업그레이드로 풀린다 | Iceberg는 쓰는 동안 테이블을 잠그지 않고 OCC로 커밋하고(이 환경의 Glue Catalog 기준), 커밋은 테이블당 한 번에 하나씩 반영됩니다. row-level concurrency는 Delta Lake 기능이고, 커밋 직렬화를 없애지 않습니다 | 커밋 경합 자체를 없애는 방향으로 설계를 바꿈 |
-| 커밋을 묶으면 중간 변경 이력이 사라진다 | 변경 이력은 스냅샷이 아니라 log 테이블의 **행**으로 보존됩니다. 커밋 주기와 상관이 없습니다. 단, 행 키인 순서 값이 같은 문서 안에서 유일해야 하고(이 순서 값 계산에도 결함이 있었습니다. [배치 적재 리뷰의 결함 S3](/2026/10/15/buffer-writer-batch-review.html#batch) 참고), 행의 `after`는 변경 직후가 아니라 다시 조회한 시점의 문서입니다 | 커밋 주기를 10분으로 늘림 |
+| 커밋을 묶으면 중간 변경 이력이 사라진다 | 변경 이력은 스냅샷이 아니라 log 테이블의 **행**으로 보존됩니다. 커밋 주기와 상관이 없습니다. 단, 행 키인 순서 값이 같은 문서 안에서 유일해야 하고(이 순서 값 계산에도 결함이 있었습니다. [배치 적재 리뷰의 결함 SP3](/2026/10/15/buffer-writer-batch-review.html#batch) 참고), 행의 `after`는 변경 직후가 아니라 다시 조회한 시점의 문서입니다 | 커밋 주기를 10분으로 늘림 |
 | 처리량을 높이려면 커밋을 자주 해야 한다 | 커밋은 이미 쓴 파일 목록을 등록하는 단계라, 커밋을 한 곳에서 하면 커밋 주기는 처리량이 아니라 **데이터가 반영되기까지의 최소 지연**을 정합니다. 여러 곳에서 자주 커밋하면 재시도가 처리량을 깎습니다 | 쓰기는 병렬로, 커밋은 한 곳에서 |
 
 </div>
@@ -108,7 +108,7 @@ CDC 이벤트를 Kafka에서 Apache Iceberg로 적재하는 Kafka Connect sink�
 | 문서 | 내용 |
 | --- | --- |
 | [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) | 커넥터가 느렸던 원인, OCC와 lock의 차이, 삭제 방식 비교, 테이블 운영 최적화, 직접 구현한 이유 |
-| [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | 전환한 구조의 성과와 사후 검토로 찾은 결함(B1~B6, S1~S10), 개선안과 우선순위 |
+| [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | 전환한 구조의 성과와 사후 검토로 찾은 결함(B1~B6, SP1~SP10), 개선안과 우선순위 |
 | [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html) | 외부 사례와 비교, 커밋을 묶을 때 생기는 정합성 문제와 구현 경로 |
 | [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline) | 이 적재가 속한 상위 구조. CDC 토픽 하나를 여러 서비스가 각자 소비하는 방식과 Kafka Connect 운영 기반 |
 
