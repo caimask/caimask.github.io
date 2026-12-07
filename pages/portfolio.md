@@ -10,7 +10,7 @@ icon: "fa-folder-open"
 
 - **파이프라인**: CDC·이벤트 스트리밍과 데이터 레이크 입수 파이프라인을 직접 설계·개발하고 운영했습니다.
 - **플랫폼**: Databricks의 데이터 공간·권한 정책을 설계해 IaC로 운영하고 있습니다.
-- **분석 기반**: 외부 이벤트가 지표에 준 영향을 재는 분석 기반을 직접 제안해 개인적으로 만들고 있습니다.
+- **분석 기반**: 외부 이벤트가 지표에 준 영향을 재는 분석 기반을 제안해 만들고 있습니다. 첫 결과인 휴일 달력은 해외 파트너사의 서비스 운영 담당자가 운영에 참고합니다.
 
 경력은 [About](/about/)에 있습니다.
 
@@ -34,11 +34,13 @@ icon: "fa-folder-open"
 
 ## 대표 사례 {#cases}
 
+지금 운영 중인 것은 Databricks 정책·IaC(product 8개), 이벤트 발행과 지연 측정 커넥터, 휴일 달력입니다. 나머지는 이관·일몰·종료했고, 사례마다 상태를 표시했습니다.
+
 <div class="steps" markdown="1">
 
 <div class="step" markdown="1">
 
-<span class="when">Databricks · Unity Catalog · Terraform · Terragrunt</span>
+<span class="pill ok">운영 중</span> <span class="when">Databricks · Unity Catalog · Terraform · Terragrunt</span>
 
 ### [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)
 
@@ -49,7 +51,7 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">Kafka · Kafka Connect · Debezium · Kubernetes</span>
+<span class="pill ok">일부 운영 중</span> <span class="when">Kafka · Kafka Connect · Debezium · Kubernetes</span>
 
 ### [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 
@@ -60,7 +62,7 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">Kafka Connect · Iceberg · Spark</span>
+<span class="pill warn">일몰</span> <span class="when">Kafka Connect · Iceberg · Spark</span>
 
 ### [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
 
@@ -71,7 +73,7 @@ icon: "fa-folder-open"
 
 <div class="step" markdown="1">
 
-<span class="when">GCP Workflows · Cloud Vision · Vertex AI · Gemini · BigQuery</span>
+<span class="pill warn">종료</span> <span class="when">GCP Workflows · Cloud Vision · Vertex AI · Gemini · BigQuery</span>
 
 ### [상품 이미지에서 검색 키워드 추출: OCR·생성형 AI 파이프라인](/portfolio/product-image-keywords)
 
@@ -86,11 +88,28 @@ icon: "fa-folder-open"
 
 <div class="table-wrap" markdown="1">
 
-| 사례 | 기술 | 한 일과 결과 |
+| 사례 | 기술 | 한 일과 결과 | 상태 |
+| --- | --- | --- | --- |
+| [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 로그 관리 애플리케이션과 수신 Lambda를 개발 | <span class="pill info">이관</span> |
+| [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG으로 관리 | <span class="pill info">이관</span> |
+| [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만듦. 휴일 달력은 해외 파트너사 서비스 운영 담당자가 운영에 참고, 휴일 지수는 분석가와 활용도 확인 중 | <span class="pill ok">운영 중</span> |
+
+</div>
+
+## 운영하며 고친 것 {#fixes}
+
+회고에서 찾은 결함과 별개로, 운영 중에 드러난 문제를 원인까지 찾아 고친 것들입니다.
+
+<div class="table-wrap" markdown="1">
+
+| 문제 | 원인과 수정 | 사례 |
 | --- | --- | --- |
-| [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 로그 관리 애플리케이션과 수신 Lambda를 개발. 다른 조직으로 이관 |
-| [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG으로 관리. 운영 뒤 이관 |
-| [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만들어 분석가와 활용도 확인 중(개인 진행) |
+| Terraform apply마다 무관한 권한 리소스가 대량으로 바뀜 | workspace ID 조회가 apply 시점으로 미뤄진 것이 원인. 설정 파일만 읽는 조회 모듈로 바꿔 plan 시점에 정해지게 함 | [Databricks 정책·IaC](/2026/11/27/databricks-catalog-governance-iac.html#fixes) |
+| 그룹 설정을 바꾸면 서비스 주체(SP)의 권한도 함께 바뀜 | SP가 그룹 생성 경로에 얽힌 것이 원인. SP를 카탈로그 grant에 직접 등록해 그룹과 분리 | [Databricks 정책·IaC](/2026/11/27/databricks-catalog-governance-iac.html#fixes) |
+| 접근 승인 화면에 그룹이 보이지 않음 | 승인자가 그 그룹의 멤버여야 보이는 동작. 담당자를 멤버이자 관리자로 등록해 직접 승인하게 함 | [Databricks 정책·IaC](/2026/11/27/databricks-catalog-governance-iac.html#fixes) |
+| Schema Registry 일시 실패로 커넥터 task가 반복해서 멈춤 | Avro Converter가 일시 실패도 재시도하지 않는 예외로 던짐. 코드를 고쳐 런타임의 재시도 경로로 보냄 | [Kafka Connect 패치](/2026/10/23/kafka-connect-platform.html#avro-retry) |
+| 큰 본문 필드 때문에 CDC 메시지가 커짐 | Debezium의 필드 제외 설정이 일부 필드명을 거부하고 변경 필드 목록까지 지움. 코드를 고쳐 값만 비우고 변경 여부는 남김 | [Kafka Connect 패치](/2026/10/23/kafka-connect-platform.html#debezium-filter) |
+| API 호출에 실패한 레코드가 로그로만 남음 | API 서버 개발팀의 요청으로 실패 레코드를 DLQ 토픽에 남겨, 그 팀이 다시 처리하게 함 | [이벤트 커넥터](/2026/12/04/cdc-event-distribution-connectors.html#trigger) |
 
 </div>
 
