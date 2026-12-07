@@ -2,6 +2,7 @@
 layout: page
 title: Portfolio
 permalink: /portfolio/
+feature-img: "assets/img/portfolio-header-servers.jpg"
 icon: "fa-folder-open"
 ---
 
