@@ -17,15 +17,15 @@ icon: "fa-folder-open"
 
 <div class="table-wrap" markdown="1">
 
-| 파트 | 분야 | 기술 | 대표 사례 |
+| 파트 | 분야 | 기술 | 사례 |
 | --- | --- | --- | --- |
-| 데이터 엔지니어링 | 데이터 플랫폼·거버넌스 | Databricks(Unity Catalog) · Terraform · Terragrunt | 권한 정책을 제안해 조직 합의를 얻고 product(프로젝트·제품 단위) 8개를 표준 모듈로 운영 |
-| 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | CDC 이벤트 하나를 여러 서비스가 각자 소비하는 구조, 커넥터 개발과 오픈소스 패치 |
-| 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · S3 | 적재가 느려진 원인을 찾아 적재 구조를 바꿈 |
-| 데이터 엔지니어링 | 로그 수집·검증 | AWS Kinesis · Lambda · API Gateway · Glue · Athena · JSON Schema | 로그 정의서를 등록하면 검증 기준과 데이터 레이크 테이블이 함께 생기는 서비스 로그 입수 구조 |
-| 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) | 스케줄러 job을 MWAA로 옮겨 입수 대상(테이블·로그)마다 따로 실행·재시도·재처리 |
-| 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | 상품 이미지에서 OCR·생성형 AI로 검색 키워드를 뽑아 상품 약 5만 개 처리 |
-| 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만들어 분석가와 활용도 확인 |
+| 데이터 엔지니어링 | 데이터 플랫폼·거버넌스 | Databricks(Unity Catalog) · Terraform · Terragrunt | [Databricks 정책·IaC](/portfolio/databricks-governance-iac) |
+| 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Kubernetes(EKS) · Helm | [이벤트 기반 파이프라인](/portfolio/event-driven-pipeline) |
+| 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · S3 | [CDC → Iceberg 적재](/portfolio/cdc-iceberg-ingestion) |
+| 데이터 엔지니어링 | 로그 수집·검증 | AWS Kinesis · Lambda · API Gateway · Glue · Athena · JSON Schema | [로그 정의서 기반 입수](/portfolio/log-definition-ingestion) |
+| 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) | [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline) |
+| 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | [상품 이미지 키워드 추출](/portfolio/product-image-keywords) |
+| 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도](/portfolio/global-event-impact) |
 
 </div>
 

@@ -23,6 +23,7 @@ tags: [About, Archive]
 | 데이터 엔지니어링 | 데이터 플랫폼·거버넌스 | Databricks · Unity Catalog · Terraform · Terragrunt | [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac) |
 | 데이터 엔지니어링 | 이벤트 스트리밍 | Kafka · Kafka Connect · Debezium · Schema Registry(Avro) | [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline) |
 | 데이터 엔지니어링 | 데이터 레이크 | Apache Iceberg · Spark · AWS Glue · Glue Catalog · S3 | [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion) |
+| 데이터 엔지니어링 | 로그 수집·검증 | AWS Kinesis · Lambda · API Gateway · Glue · Athena · JSON Schema | [로그 정의서 기반 서비스 로그 입수](/portfolio/log-definition-ingestion) |
 | 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) · Glue job | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) |
 | 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | [상품 이미지에서 검색 키워드 추출](/portfolio/product-image-keywords) |
 | 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) |
@@ -33,12 +34,12 @@ tags: [About, Archive]
 
 ## 대표 사례 {#cases}
 
-- Databricks 데이터 공간·권한 정책을 제안해 합의를 얻고 IaC로 운영
-- CDC 이벤트 하나를 여러 서비스가 각자 소비하는 Kafka Connect 파이프라인 구축
-- CDC 이벤트를 Iceberg에 적재하는 파이프라인을 만들고, 커밋 경합을 짚어 적재 구조를 전환
-- Glue 스케줄러를 MWAA로 옮겨 설정 기반 DAG으로 입수 관리
-- 상품 이미지에서 OCR·생성형 AI로 검색 키워드를 뽑는 파이프라인의 AI 연동 영역 설계·구현
-- 외부 이벤트(휴일·환율)가 지표에 준 영향을 재는 분석 기반 (진행 중)
+- **[Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)**: 정책을 제안해 조직 합의를 얻고 표준 Terraform 모듈로 운영
+- **[이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)**: CDC 이벤트 하나를 여러 서비스가 각자 소비하는 Kafka Connect 파이프라인
+- **[CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)**: 커밋 경합을 짚어 적재 구조를 전환
+- **[상품 이미지에서 검색 키워드 추출](/portfolio/product-image-keywords)**: OCR·생성형 AI 파이프라인의 AI 연동 영역 설계·구현
+
+그 밖에 [로그 정의서 기반 서비스 로그 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline), [글로벌 이벤트 영향도 분석](/portfolio/global-event-impact)(진행 중)이 있습니다.
 
 > **[→ 포트폴리오에서 사례별 한 일과 판단, 회고 보기](/portfolio/)**
 {: .callout .info}
