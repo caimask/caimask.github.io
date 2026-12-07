@@ -52,8 +52,8 @@ icon: "fa-folder-open"
 
 ### [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 
-- **한 일**: 원본 DB 변경을 Debezium으로 Kafka에 발행하고, CDC 토픽 하나를 적재·API 호출·외부 발행·지연 측정 커넥터가 각자 소비하는 구조를 EKS 위 Kafka Connect로 운영했습니다. 설정으로 안 풀리는 문제는 오픈소스 코드를 직접 고쳤습니다.
-- **결과**: 원본 변경부터 Kafka 기록까지 평균 약 0.8초입니다(7일 운영 지표). API 연동용으로 만든 분배·트리거 커넥터는 연동이 필요 없어지면서 운영을 종료했습니다.
+- **한 일**: 원본 DB 변경을 Debezium으로 Kafka에 발행하고, CDC 토픽 하나를 적재·트리거(내부 API 호출)·외부 발행·지연 측정 커넥터가 각자 소비하는 구조를 EKS 위 Kafka Connect로 운영했습니다. 설정으로 안 풀리는 문제는 오픈소스 코드를 직접 고쳤습니다.
+- **결과**: 원본 DB 변경부터 Kafka 레코드가 만들어지기까지 평균 약 0.8초입니다(7일 운영 지표). API 연동용으로 만든 분배·트리거 커넥터는 연동이 필요 없어지면서 운영을 종료했습니다.
 
 </div>
 
@@ -75,7 +75,7 @@ icon: "fa-folder-open"
 ### [상품 이미지에서 검색 키워드 추출: OCR·생성형 AI 파이프라인](/portfolio/product-image-keywords)
 
 - **한 일**: 상품 상세 이미지의 글자를 읽어 생성형 AI로 검색 키워드를 만드는 팀 파이프라인에서, OCR·생성형 AI 연동 영역을 설계·구현했습니다. 호출은 가격표 기준 비용이 절반인 배치 예측으로 처리했습니다.
-- **결과**: 상품 약 5만 개를 처리해 키워드를 상품 검색에 시범 적용했습니다. 원본 이미지 오류로 시범 적용이 끝나 정리했습니다.
+- **결과**: 상품 약 5만 개를 처리해 키워드를 상품 검색에 시범 적용했습니다. 원본 이미지 오류로 시범 적용이 끝나 파이프라인 운영을 종료했습니다.
 
 </div>
 
@@ -101,7 +101,7 @@ icon: "fa-folder-open"
 
 | 기록 | 사례 | 내용 |
 | --- | --- | --- |
-| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 분배·API 호출·지연 측정 커넥터의 설계와 회고 |
+| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 분배·트리거·지연 측정 커넥터의 설계와 회고 |
 | [로그 정의서로 서비스 로그를 검증해 데이터 레이크에 적재하는 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html) | 로그 정의서 기반 입수 | 정의서 형식과 구조, 등록과 버전 관리, 수집과 검증, 수치 확인, 회고 |
 | [상품 이미지에서 검색 키워드를 뽑는 OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html) | 상품 이미지 키워드 추출 | 전체 구조와 역할 분담, 이미지 분할 병합, 배치 예측 전환, 출력 안정화, 회고 |
 | [글로벌 이벤트 영향도 분석의 개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html) | 글로벌 이벤트 영향도 | 개념 문서의 핵심과 원칙, 휴일 달력과 버전 관리, 지수 평가 방법, 환율 적재 |
@@ -125,7 +125,7 @@ icon: "fa-folder-open"
 | --- | --- | --- |
 | [Logstash로 MySQL 데이터를 Kafka로 보내기](/2020/08/06/post-logstash.html) | 쿼리 기반 수집의 한계, 로그 기반 CDC와 비교 | 수집을 CDC로 바꾸면 어려움이 다운스트림의 upsert 반영으로 옮겨 감 |
 | [Apache Kafka](/2020/08/20/post-kafka.html) | 파티션·키·순서, offset 커밋과 전달 보장, KRaft | 키 설계와 offset 커밋 시점이 적재 정합성을 정함 |
-| [Apache Flink](/2020/09/02/post-flink.html) | 상태와 체크포인트, event time과 watermark, 2단계 커밋 | 단일 committer 구조의 참고 모델 |
+| [Apache Flink](/2020/09/02/post-flink.html) | 상태와 체크포인트, event time과 watermark, 2단계 커밋 | 단일 committer 구조를 설계할 때 참고 |
 | [Apache ZooKeeper](/2020/09/19/post-zookeeper.html) | 과반수, leader 선출과 분산 lock | lock 기반 조율과 Iceberg OCC 커밋의 차이 |
 | [Column-oriented Database](/2020/08/27/post-column-db.html) | 컬럼 저장의 장점과 대가, Parquet 구조 | 작은 파일, 삭제 파일, 컴팩션 문제의 뿌리 |
 | [AWS VPC](/2020/08/05/post-aws-vpc.html) | Multi-AZ 재설계, endpoint, 저장소 이중화 | S3 데이터 레이크의 네트워크 비용 |

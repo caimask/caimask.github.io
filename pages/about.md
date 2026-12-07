@@ -2,7 +2,7 @@
 layout: page
 title: About Me
 permalink: /about/
-feature-img: "assets/img/test001.png"
+feature-img: "assets/img/about-header-desk.png"
 tags: [About, Archive]
 ---
 
