@@ -7,7 +7,7 @@ author: caimask
 
 "대용량 분석에 좋다는 컬럼 DB는 무엇일까?"라는 질문만 적고 참고 링크로 끝났던 2020년 글을 채웠습니다. 행 저장과 컬럼 저장의 차이, 컬럼 저장이 분석에서 빠른 이유와 대가, 그리고 그 대가가 데이터 레이크(Parquet, Iceberg)에서 작은 파일·delete 파일·컴팩션 문제로 어떻게 나타나는지 정리했습니다.
 
-원문 2020-08-27 · 보강 2026-10-21 · 연관: [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html#deletes) · [Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)
+원문 2020-08-27 · 보강 2026-10-21 · 연관: [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html#deletes) · [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)
 {: .meta}
 
 <div class="summary" markdown="1">
@@ -144,7 +144,7 @@ Iceberg는 Parquet 파일 위에 "어떤 파일들이 지금 테이블인가"를
 | --- | --- | --- |
 | 작은 파일은 비효율적 | 몇 초마다 커밋하자 커밋마다 작은 data·delete·manifest 파일이 생김 | [커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html#ops) |
 | 행 수정은 삭제 표시로 처리 | upsert마다 equality delete가 쌓여, 파티션 없는 테이블에서는 읽을 때마다 전체에 적용됨 | [커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html#deletes) |
-| 파일 다시 쓰기는 비쌈 | 파티션 없는 copy-on-write mirror 테이블이 `MERGE` 때마다 바뀐 행이 든 파일을 모두 다시 씀 | [Buffer Writer 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
+| 파일 다시 쓰기는 비쌈 | 파티션 없는 copy-on-write mirror 테이블이 `MERGE` 때마다 바뀐 행이 든 파일을 모두 다시 씀 | [배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
 | 통계로 건너뛰려면 정렬·파티션이 필요 | bucket 파티션과 증분 컴팩션으로 삭제와 다시 쓰기의 범위를 줄이는 안 | [커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html#plan) |
 
 </div>

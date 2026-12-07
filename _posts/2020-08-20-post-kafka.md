@@ -124,7 +124,7 @@ exactly-once는 Kafka 혼자 보장하는 것이 아닙니다. Kafka 트랜잭�
 
 > **offset은 저장소에 반영된 만큼만 커밋합니다**
 >
-> Kafka Connect sink에서는 `preCommit()`이 돌려주는 offset이 커밋됩니다. 다운스트림 저장소의 커밋이 끝나기 전에 offset을 커밋하면, 장애가 났을 때 그 구간이 영영 다시 읽히지 않습니다. 버퍼 writer의 문제가 이 경우였습니다. 타임스탬프가 역전되면 아직 S3에 올리지 않은 record의 offset까지 커밋했습니다. ([Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html))
+> Kafka Connect sink에서는 `preCommit()`이 돌려주는 offset이 커밋됩니다. 다운스트림 저장소의 커밋이 끝나기 전에 offset을 커밋하면, 장애가 났을 때 그 구간이 영영 다시 읽히지 않습니다. buffer sink 커넥터의 결함이 이 경우였습니다. 타임스탬프가 역전되면 아직 S3에 올리지 않은 record의 offset까지 커밋했습니다. ([buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html))
 {: .callout .warn}
 
 ## 5. ZooKeeper에서 KRaft로 {#kraft}
@@ -190,9 +190,9 @@ MongoDB CDC 이벤트를 Kafka Connect sink로 Iceberg에 적재하는 커넥터
 | Kafka 개념 | 실제로 생긴 일, 또는 확인한 조건 | 정리한 문서 |
 | --- | --- | --- |
 | 파티션이 task에 나뉨 (`tasks.max`) | 한 토픽의 파티션이 task 3개에 나뉘어, 같은 Iceberg 테이블에 task들이 동시에 커밋하며 경합 | [커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html#code) |
-| 메시지 키 = 순서와 소속을 정함 | 외부 사례(토스)에서는 키가 테이블의 primary key와 달라 같은 행이 다른 task로 가며 upsert 중복이 생겼음. 제 커넥터는 문서 `_id`를 키로 써서 이 조건을 이미 만족했음 | [토스 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html#issues) |
-| offset 커밋 시점 = 전달 보장 | 타임스탬프가 역전되면 아직 S3에 올리지 않은 record의 offset까지 커밋되어, 장애 시 누락 가능 | [Buffer Writer 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
-| record 타임스탬프 | 타임스탬프 기준으로 파일을 나누자 지연 도착 이벤트가 이미 처리된 윈도우에 쓰임 | [Buffer Writer 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
+| 메시지 키 = 순서와 소속을 정함 | 외부 사례(토스)에서는 키가 테이블의 primary key와 달라 같은 행이 다른 task로 가며 upsert 중복이 생겼음. 본인 커넥터는 문서 `_id`를 키로 써서 이 조건을 이미 만족했음 | [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html#issues) |
+| offset 커밋 시점 = 전달 보장 | 타임스탬프가 역전되면 아직 S3에 올리지 않은 record의 offset까지 커밋되어, 장애 시 누락 가능 | [배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
+| record 타임스탬프 | 타임스탬프 기준으로 파일을 나누자 지연 도착 이벤트가 이미 처리된 윈도우에 쓰임 | [배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) |
 
 </div>
 

@@ -160,7 +160,7 @@ CDC로 바꾸면 수집 쪽 문제는 대부분 사라집니다. 대신 문제�
 
 - 변경을 바로바로 반영하려고 몇 초마다 커밋하자, 같은 테이블에 여러 writer의 커밋이 몰려 경합이 생겼습니다. ([Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html))
 - 커밋을 묶으면 한 커밋 안에서 같은 키의 이전 행을 정확히 지우는 방법이 필요했습니다. ([토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html))
-- 변경 이력(log)과 최신 상태(mirror)를 나눠, 이력은 append로 쌓고 최신 상태는 배치 `MERGE`로 만드는 구조로 옮겼습니다. ([Buffer Writer 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html))
+- 변경 이력(log)과 최신 상태(mirror)를 나눠, 이력은 append로 쌓고 최신 상태는 배치 `MERGE`로 만드는 구조로 옮겼습니다. ([buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html))
 
 > **배운 점**
 >

@@ -140,7 +140,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 >
 > 누락이 생겨도 오류가 나지 않습니다. 버퍼 S3에는 파일이 있지만 Iceberg log/mirror에는 없는 상태가 됩니다. mirror는 그 키의 다음 변경이 올 때까지 이전 상태로 남고, delete 이벤트가 누락되면 지워진 문서가 남습니다.
 >
-> **개선 방향** 윈도우 단위 처리 대신 파일 단위 증분 처리로 바꾸거나, 최소한 B1과 S1을 함께 고칩니다(6장). **상태** 미적용.
+> **개선 방향** 윈도우 단위 처리 대신 파일 단위 증분 처리로 바꾸거나, 최소한 B1과 SP1을 함께 고칩니다(6장). **상태** 미적용.
 {: .callout .bad}
 
 ### 누락 여부 점검 방법
@@ -170,7 +170,7 @@ S3에서 `LastModified`가 "해당 윈도우를 배치가 처리한 시각"보�
 
 버퍼에서 Iceberg로 가는 구간의 수를 세지 않은 데는 이유가 있었습니다. mirror 테이블은 한 윈도우 안에 수정·삭제 이벤트가 섞이면 행 수가 이벤트 수와 달라지므로, 둘을 비교해도 의미가 없습니다. 모든 이벤트를 행으로 남기는 log 테이블은 비교할 수 있었지만, 그 비교는 넣지 않았던 것으로 기억합니다.
 
-그래서 작업이 멈추거나 실패하는 경우는 알람으로 잡혔지만, 작업이 성공한 채 늦게 올라온 버퍼 파일을 건너뛰는 누락(B1, S1)은 어떤 지표에도 드러나지 않았습니다. 이 결함을 운영 중이 아니라 회고에서 찾은 이유입니다. 같은 구조를 다시 만든다면 위의 버퍼 대비 log 건수 비교를 첫날부터 윈도우마다 돌리겠습니다.
+그래서 작업이 멈추거나 실패하는 경우는 알람으로 잡혔지만, 작업이 성공한 채 늦게 올라온 버퍼 파일을 건너뛰는 누락(B1, SP1)은 어떤 지표에도 드러나지 않았습니다. 이 결함을 운영 중이 아니라 회고에서 찾은 이유입니다. 같은 구조를 다시 만든다면 위의 버퍼 대비 log 건수 비교를 첫날부터 윈도우마다 돌리겠습니다.
 
 ## 4. buffer sink 커넥터 검토 {#buffer}
 
@@ -268,7 +268,7 @@ buffer sink 커넥터와 마찬가지로, 아래 항목의 개선안은 정리�
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">S1</span> 없는 윈도우를 건너뛰고 checkpoint를 갱신합니다
+### <span class="pill bad">높음</span> <span class="id">SP1</span> 없는 윈도우를 건너뛰고 checkpoint를 갱신합니다
 
 배치 진입점 (윈도우 루프, checkpoint 갱신)
 {: .where}
@@ -281,7 +281,7 @@ buffer sink 커넥터와 마찬가지로, 아래 항목의 개선안은 정리�
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">S2</span> MERGE 원본 쿼리가 변경을 빠뜨리고, log 전체를 스캔합니다
+### <span class="pill bad">높음</span> <span class="id">SP2</span> MERGE 원본 쿼리가 변경을 빠뜨리고, log 전체를 스캔합니다
 
 Spark 적재 모듈 (mirror MERGE 원본 쿼리)
 {: .where}
@@ -304,7 +304,7 @@ WHERE (key, seq, kafka_ts, event_ts) IN (
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">S3</span> `__source_ts_ms_ord = ts_ms + ord`가 순서와 유일성을 깨뜨립니다
+### <span class="pill bad">높음</span> <span class="id">SP3</span> `__source_ts_ms_ord = ts_ms + ord`가 순서와 유일성을 깨뜨립니다
 
 레코드 변환(배치) · 이벤트 변환기(Java 커넥터)
 {: .where}
@@ -330,7 +330,7 @@ replica set 전체에서 초당 1000건이 넘는 쓰기가 있으면, 대상 �
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">S4</span> 늦게 들어온 과거 변경이 mirror의 최신 상태를 덮어씁니다
+### <span class="pill bad">높음</span> <span class="id">SP4</span> 늦게 들어온 과거 변경이 mirror의 최신 상태를 덮어씁니다
 
 Spark 적재 모듈 (mirror MERGE, log 전용 컬럼 목록)
 {: .where}
@@ -343,7 +343,7 @@ Spark 적재 모듈 (mirror MERGE, log 전용 컬럼 목록)
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">중간</span> <span class="id">S5</span> Python 타입으로 스키마를 추론해서 타입이 섞이면 실패합니다
+### <span class="pill warn">중간</span> <span class="id">SP5</span> Python 타입으로 스키마를 추론해서 타입이 섞이면 실패합니다
 
 Spark 적재 모듈 (스키마 추론, DataFrame 생성)
 {: .where}
@@ -358,7 +358,7 @@ Spark 적재 모듈 (스키마 추론, DataFrame 생성)
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">중간</span> <span class="id">S6</span> mirror CoW MERGE의 비용이 테이블 크기에 비례해 커집니다
+### <span class="pill warn">중간</span> <span class="id">SP6</span> mirror CoW MERGE의 비용이 테이블 크기에 비례해 커집니다
 
 mirror 테이블 생성 (파티션 없음, 기본 write.merge.mode = copy-on-write)
 {: .where}
@@ -371,7 +371,7 @@ mirror 테이블 생성 (파티션 없음, 기본 write.merge.mode = copy-on-wri
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">중간</span> <span class="id">S7</span> log 테이블 파티션이 10분 단위입니다
+### <span class="pill warn">중간</span> <span class="id">SP7</span> log 테이블 파티션이 10분 단위입니다
 
 Spark 적재 모듈 (log 테이블 생성)
 {: .where}
@@ -384,7 +384,7 @@ Spark 적재 모듈 (log 테이블 생성)
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">중간</span> <span class="id">S8</span> 배치가 겹쳐 실행될 수 있습니다
+### <span class="pill warn">중간</span> <span class="id">SP8</span> 배치가 겹쳐 실행될 수 있습니다
 
 CronJob 설정, 배치 모니터
 {: .where}
@@ -401,7 +401,7 @@ CronJob 설정, 배치 모니터
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">중간</span> <span class="id">S9</span> 토픽이 여러 개면 일부만 처리합니다
+### <span class="pill warn">중간</span> <span class="id">SP9</span> 토픽이 여러 개면 일부만 처리합니다
 
 배치 진입점 (토픽 루프)
 {: .where}
@@ -416,7 +416,7 @@ CronJob 설정, 배치 모니터
 
 <div class="finding" markdown="1">
 
-### <span class="pill info">낮음</span> <span class="id">S10</span> 그 밖의 개선점
+### <span class="pill info">낮음</span> <span class="id">SP10</span> 그 밖의 개선점
 
 - 백필 실행 시 종료 파티션 값이 없으면 정의되지 않은 변수를 참조합니다. 제출 스크립트가 빈 문자열을 넘기므로 `int('')` 오류도 날 수 있습니다.
 - 버퍼 DataFrame의 `count()`는 로그 출력만을 위해 버퍼 전체를 한 번 더 읽습니다.
@@ -467,7 +467,7 @@ long safe = openWriters.values().stream()
 committedOffset = safe;
 ```
 
-### S2, S4: 키별 최신 1건과 버전 비교
+### SP2, SP4: 키별 최신 1건과 버전 비교
 
 ```sql
 MERGE INTO {mirror} t
@@ -491,7 +491,7 @@ WHEN NOT MATCHED AND s.__op != 'delete' THEN INSERT …
 - mirror 테이블에 `__source_ts_ms_ord`를 남겨야 합니다. log 전용 컬럼 목록에서 빼는 것이 전제입니다.
 - 삭제된 행은 버전 정보도 함께 사라지므로, 삭제 뒤에 그보다 오래된 create가 늦게 오면 되살아날 수 있습니다. 이 경우까지 막으려면 행을 지우지 않고 삭제 표시만 남기는 soft delete(`__deleted` 플래그)로 바꿔야 합니다.
 
-### S3: 순서 값 인코딩
+### SP3: 순서 값 인코딩
 
 ```python
 # Python (레코드 변환)
@@ -507,14 +507,14 @@ sourceTsMsOrd = sourceTsMs * 1_000_000L + sourceOrd;   // 약 1.8e18, long 범�
 
 인코딩을 바꾸면 기존 행과 비교할 수 없게 됩니다. 그래서 새 컬럼(예: `__source_seq`)으로 추가하고 기존 데이터를 백필한 뒤 전환할 계획입니다. `__source_ts_ms`, `__source_ord` 두 컬럼으로 나눠 정렬 키로 함께 쓰는 방법도 후보입니다.
 
-### S5: 타입 혼재 대응
+### SP5: 타입 혼재 대응
 
 - 필드별로 관측된 타입이 둘 이상이면 `StringType`으로 통일하고 값도 문자열로 변환합니다. `None`은 타입 추론에서 뺍니다.
 - 원본 문서 전체를 JSON 문자열 컬럼(`__doc`)으로 함께 저장하면, 승격된 컬럼의 타입 문제가 생겨도 원본을 잃지 않습니다.
 - Iceberg v3의 `VARIANT` 타입은 이런 반정형 문서를 위한 기능입니다. 읽는 엔진의 지원 여부를 따져 중장기 선택지로 두었습니다.
 - 한 테이블이 실패해도 다른 테이블은 계속 처리하도록 실패를 테이블 단위로 격리하고, 실패한 테이블만 다시 처리할 수 있게 checkpoint를 테이블별로 둡니다.
 
-### S8: 중복 실행 방지
+### SP8: 중복 실행 방지
 
 - 제출하기 전에 Kyuubi API로 같은 이름의 앱이 `RUNNING`인지 확인하고, 있으면 제출하지 않습니다.
 - 배치 모니터의 API 호출에 재시도를 넣고, 모니터 실패와 Spark 앱 실패를 구분합니다.
@@ -532,7 +532,7 @@ sourceTsMsOrd = sourceTsMs * 1_000_000L + sourceOrd;   // 약 1.8e18, long 범�
 
 ### 누락 점검
 
-3장의 쿼리로 버퍼와 log 테이블 건수를 윈도우별로 비교합니다. S3(순서 값 인코딩) 결함은 표본 하나로만 확인했으므로, 대량 변경 시점의 윈도우에서 같은 문서 안의 충돌 여부를 확인합니다.
+3장의 쿼리로 버퍼와 log 테이블 건수를 윈도우별로 비교합니다. SP3(순서 값 인코딩) 결함은 표본 하나로만 확인했으므로, 대량 변경 시점의 윈도우에서 같은 문서 안의 충돌 여부를 확인합니다.
 
 </div>
 
@@ -542,7 +542,7 @@ sourceTsMsOrd = sourceTsMs * 1_000_000L + sourceOrd;   // 약 1.8e18, long 범�
 
 ### 정합성 수정
 
-S2 MERGE 원본 쿼리, B2 offset 커밋, S1 "경로 없으면 checkpoint 정지 + 알람", B4 `earliest`로 변경.
+SP2 MERGE 원본 쿼리, B2 offset 커밋, SP1 "경로 없으면 checkpoint 정지 + 알람", B4 `earliest`로 변경.
 
 </div>
 
@@ -552,7 +552,7 @@ S2 MERGE 원본 쿼리, B2 offset 커밋, S1 "경로 없으면 checkpoint 정지
 
 ### 운영 안정화
 
-B1 유입이 끊긴 파티션의 파일 닫기, S8 중복 실행 방지, S5 타입 통일.
+B1 유입이 끊긴 파티션의 파일 닫기, SP8 중복 실행 방지, SP5 타입 통일.
 
 </div>
 
@@ -562,7 +562,7 @@ B1 유입이 끊긴 파티션의 파일 닫기, S8 중복 실행 방지, S5 타�
 
 ### 구조 개선
 
-파일 단위 증분 처리, S3 순서 값 재인코딩과 백필, S4 버전 비교, S7 log 일 파티션.
+파일 단위 증분 처리, SP3 순서 값 재인코딩과 백필, SP4 버전 비교, SP7 log 일 파티션.
 
 </div>
 
@@ -572,7 +572,7 @@ B1 유입이 끊긴 파티션의 파일 닫기, S8 중복 실행 방지, S5 타�
 
 ### mirror 쓰기 비용
 
-S6 merge-on-read 전환 + 컴팩션(앞 문서 7장), 또는 `bucket(id_id)`. 테이블 크기와 MERGE 실행 시간 추이를 보고 결정합니다.
+SP6 merge-on-read 전환 + 컴팩션(앞 문서 7장), 또는 `bucket(id_id)`. 테이블 크기와 MERGE 실행 시간 추이를 보고 결정합니다.
 
 </div>
 
@@ -612,15 +612,15 @@ S6 merge-on-read 전환 + 컴팩션(앞 문서 7장), 또는 `bucket(id_id)`. �
 
 | 개선 작업 | 무엇이 바뀌나 | 지금 | 적용 후 (예상) | 근거 |
 | --- | --- | --- | --- | --- |
-| **윈도우 단위 대신 버퍼 파일 단위로 증분 처리** (또는 B1 + S1 수정) | 늦게 도착한 버퍼 파일의 누락 | 오류 없이 누락 가능 | 0 (버퍼와 log 건수 일치) | 3장 |
+| **윈도우 단위 대신 버퍼 파일 단위로 증분 처리** (또는 B1 + SP1 수정) | 늦게 도착한 버퍼 파일의 누락 | 오류 없이 누락 가능 | 0 (버퍼와 log 건수 일치) | 3장 |
 | **offset은 열린 writer 중 가장 작은 offset 직전까지만 커밋** (B2) | 타임스탬프 순서가 뒤바뀔 때 유실 | 재시작·리밸런싱 때 발생 가능 | 0 | 4장 |
-| **MERGE 원본을 키별 최신 1건으로, 이번 윈도우만 읽기** (S2) | mirror에 반영되지 않는 변경 | 세 컬럼 `max`가 엇갈리면 누락 | 0 (키별 `row_number` 1건) | 5장 |
+| **MERGE 원본을 키별 최신 1건으로, 이번 윈도우만 읽기** (SP2) | mirror에 반영되지 않는 변경 | 세 컬럼 `max`가 엇갈리면 누락 | 0 (키별 `row_number` 1건) | 5장 |
 | | MERGE가 읽는 log 범위 | 누적 전체, 시간이 갈수록 증가 | 10분 윈도우 하나. 실행 시간이 운영 기간과 무관해짐 | 5장 |
-| **순서 값 `__source_ts_ms_ord`를 다시 인코딩** (S3) | 같은 초에 ord ≥ 1000일 때 순서 역전·값 충돌 | 대량 변경 시 발생 | 0 | 5장 |
-| **MERGE에서 버전을 비교해 더 새로운 변경만 반영** (S4) | 늦게 온 과거 변경이 최신 상태를 덮어씀 | 백필·지연 시 발생 | 0. 처리 순서와 무관한 결과 | 5장 |
-| **컬럼 타입을 통일하고 실패를 테이블 단위로 격리** (S5) | 한 컬렉션의 타입 혼재로 멈추는 범위 | 같은 배치 실행의 모든 테이블 | 그 테이블 하나 | 5장 |
-| **log 테이블 파티션을 일 단위로 바꾸기** (S7) | log 테이블 파티션 수 | 연간 약 52,000개 | 연간 365개 | 5장 |
-| **배치 중복 실행 막기** (S8) | 같은 테이블에 MERGE하는 driver | pod 재시작 시 2개 가능 | 항상 1개 | 5장 |
+| **순서 값 `__source_ts_ms_ord`를 다시 인코딩** (SP3) | 같은 초에 ord ≥ 1000일 때 순서 역전·값 충돌 | 대량 변경 시 발생 | 0 | 5장 |
+| **MERGE에서 버전을 비교해 더 새로운 변경만 반영** (SP4) | 늦게 온 과거 변경이 최신 상태를 덮어씀 | 백필·지연 시 발생 | 0. 처리 순서와 무관한 결과 | 5장 |
+| **컬럼 타입을 통일하고 실패를 테이블 단위로 격리** (SP5) | 한 컬렉션의 타입 혼재로 멈추는 범위 | 같은 배치 실행의 모든 테이블 | 그 테이블 하나 | 5장 |
+| **log 테이블 파티션을 일 단위로 바꾸기** (SP7) | log 테이블 파티션 수 | 연간 약 52,000개 | 연간 365개 | 5장 |
+| **배치 중복 실행 막기** (SP8) | 같은 테이블에 MERGE하는 driver | pod 재시작 시 2개 가능 | 항상 1개 | 5장 |
 | **log 적재를 공식 Iceberg Sink로 바꾸기** (대안) | 운영 구성요소 | 커넥터, S3 버퍼, CronJob, Kyuubi, checkpoint | Sink + mirror MERGE 배치. 파일 인계 문제 자체가 사라짐 | 7장 |
 
 </div>

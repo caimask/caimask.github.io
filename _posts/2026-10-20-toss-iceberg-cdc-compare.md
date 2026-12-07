@@ -21,7 +21,7 @@ author: caimask
 
 ## 요약 {#tldr}
 
-1. **토스와 저는 같은 문제를 서로 다른 형태로 겪었습니다.** 토스는 처음부터 coordinator 하나가 커밋하는 커넥터(Databricks/Tabular Iceberg Sink)를 써서 커밋 경합은 없었습니다. 대신 **같은 커밋 안에서 equality delete가 제대로 동작하지 않아 중복 행이 생기는 정합성 문제**를 세 가지 경로로 겪었습니다. 제가 만든 커넥터는 각 task가 `put()`마다 커밋하도록 설계해 이 중복 문제는 피했지만, 그 대가로 커밋 경합을 겪었습니다. 이 경합은 buffer + Spark 배치 구조로 바꿔 해소했습니다.
+1. **토스와 저는 Iceberg CDC 적재에서 서로 다른 문제를 겪었습니다.** 토스는 처음부터 coordinator 하나가 커밋하는 커넥터(Databricks/Tabular Iceberg Sink)를 써서 커밋 경합은 없었습니다. 대신 **같은 커밋 안에서 equality delete가 제대로 동작하지 않아 중복 행이 생기는 정합성 문제**를 세 가지 경로로 겪었습니다. 제가 만든 커넥터는 각 task가 `put()`마다 커밋하도록 설계해 이 중복 문제는 피했지만, 그 대가로 커밋 경합을 겪었습니다. 이 경합은 buffer + Spark 배치 구조로 바꿔 해소했습니다.
 2. **토스의 세 가지 문제는 제 커넥터 구조에서는 생길 조건이 없었습니다.** 일부러 막은 것이 아니라, 커밋을 `put()`마다 한 구조의 부수 효과입니다. 하지만 앞 문서에서 개선안으로 정리한 "커밋 묶기"를 적용하면, 그중 스키마 변경 문제(이슈 3)가 그대로 생긴다는 점을 이 비교로 확인했습니다. coordinator까지 도입하면 이슈 1, 2도 해당됩니다.
 3. **토스 방식을 구현하는 가장 짧은 길**은 제 커넥터에 ① 커밋을 일정 간격으로 묶고 ② `insertedRowMap`을 writer 밖의 레지스트리로 옮기는 것이라고 판단했습니다. 두 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 써서, 고칠 지점도 거의 같습니다.
 4. **토스 글은 Apache 공식 커넥터가 upsert를 지원하지 않는다고 밝혔습니다(2025년 9월 기준).** 앞 문서 8장에서 정리한 Apache 버전의 upsert 공백과 같은 내용입니다. 그래서 토스도 Databricks(Tabular) 버전을 썼습니다.
@@ -300,7 +300,7 @@ private boolean internalPosDelete(StructLike key) {
 ### 함께 정리할 것
 
 - **major mirror 테이블의 이중 writer**: snapshot 커넥터와 cdc upsert 커넥터를 시간으로 분리하거나, snapshot은 별도 테이블로 적재한 뒤 Spark `MERGE`로 반영할 계획입니다.
-- **`__source_ts_ms_ord` 인코딩**(배치 적재 리뷰 S3): 같은 계산이 이 커넥터의 이벤트 변환기에도 있습니다.
+- **`__source_ts_ms_ord` 인코딩**(배치 적재 리뷰 SP3): 같은 계산이 이 커넥터의 이벤트 변환기에도 있습니다.
 - **실패 시 writer abort**: 커밋 전에 예외가 나면 열린 writer와 교체된 writer의 파일을 모두 `abort()`해서 고아 파일을 남기지 않도록 합니다.
 - **컴팩션**: 커밋을 묶어도 equality delete는 계속 생깁니다. 「커밋 경합 리뷰」 7장의 증분 컴팩션을 함께 운영해야 합니다. 토스 글 댓글에서도 컴팩션 비용이 미해결 질문으로 남아 있습니다.
 
@@ -353,7 +353,7 @@ private boolean internalPosDelete(StructLike key) {
 | --- | --- |
 | 정합성 (구조상 해당 없음) | 토스가 운영 중에 겪은 세 가지 중복 문제는 제 커넥터 구조에서 생길 조건이 없었음. 일부러 막은 것이 아니라 커밋을 `put()`마다 한 구조의 부수 효과이고, 같은 구조가 커밋 경합의 원인이었음. Kafka 키가 테이블 id와 같고(이슈 1), 커밋이 `put()` 단위라 writer와 맵의 수명이 커밋과 같음(이슈 2, 3) |
 | writer 설계 (같은 라이브러리) | 두 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 씀. 같은 커밋 안의 중복은 position delete, 이전 커밋의 행은 equality delete로 지우는 규칙은 이 라이브러리 클래스가 정한 것 |
-| 구조 전환 (적용함) | buffer + Spark 배치로 바꾸면서 커밋 경합과 equality delete를 함께 없앰. 테이블당 커밋 주체 최대 8개 task → 배치 job 1개, 커밋 몇 초마다 → 10분 윈도우마다 테이블당 1회, equality delete 0. 토스와는 다른 방식으로 같은 문제를 푼 셈 |
+| 구조 전환 (적용함) | buffer + Spark 배치로 바꾸면서 커밋 경합과 equality delete를 함께 없앰. 테이블당 커밋 주체 최대 8개 task → 배치 job 1개, 커밋 몇 초마다 → 10분 윈도우마다 테이블당 1회, equality delete 0. |
 | 분석 | 커밋 경합 리뷰에서 개선안으로 정리한 "커밋 묶기"가 이슈 3을 새로 만든다는 점을 이 비교로 찾고, 회귀를 막을 수정 지점(레지스트리)을 정리함 |
 
 </div>

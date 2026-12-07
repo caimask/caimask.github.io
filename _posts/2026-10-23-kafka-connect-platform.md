@@ -132,7 +132,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 | 커넥터 | `errors.tolerance` | 재시도 후에도 실패하면 |
 | --- | --- | --- |
 | CDC source, 분배, 적재 커넥터 | 기본값(`none`) | task 실패 |
-| 외부 API 호출 커넥터(트리거) | `all` + DLQ 토픽 (나중에 추가) | 레코드를 DLQ로 보내고 다음 레코드 처리 |
+| 트리거(내부 API 호출 커넥터) | `all` + DLQ 토픽 (나중에 추가) | 레코드를 DLQ로 보내고 다음 레코드 처리 |
 
 </div>
 
