@@ -34,9 +34,9 @@ icon: "fa-folder-open"
 
 ## 대표 사례 {#cases}
 
-지금 운영 중인 것은 Databricks 정책·IaC(product 8개), 이벤트 발행과 지연 측정 커넥터, 휴일 달력입니다. 나머지는 이관·일몰·종료했고, 사례마다 상태를 표시했습니다. 카드를 누르면 사례 요약이 팝업으로 열리고, 거기서 사례 페이지로 들어갈 수 있습니다.
+지금 운영 중인 것은 Databricks 정책·IaC(product 8개), 이벤트 발행과 지연 측정 커넥터, 휴일 달력입니다. 나머지는 이관·일몰·종료했고, 사례마다 상태를 표시했습니다.
 
-<div class="steps" markdown="1">
+<div class="steps case-cards" markdown="1">
 
 <div class="step" markdown="1">
 
@@ -44,8 +44,8 @@ icon: "fa-folder-open"
 
 ### [Databricks 데이터 공간·권한 정책과 IaC 운영](/portfolio/databricks-governance-iac)
 
-- **한 일**: 데이터 공간·권한 정책을 제안해 서비스 개발팀 리더 전원 인터뷰와 조직 전체 발표로 동의를 얻고, product 단위 표준 Terraform 모듈로 구현했습니다.
-- **결과**: product 8개(AWS·GCP 두 account)를 같은 모듈로 운영합니다. product 하나(리소스 약 60개)의 적용 작업이 30분 ~ 2시간에서 5 ~ 10분으로 줄었습니다(운영 경험 기준, 따로 측정하지 않음).
+product 8개를 같은 모듈로 운영, product 하나의 적용 작업 30분 ~ 2시간 → 5 ~ 10분(운영 경험 기준)
+{: .outcome}
 
 </div>
 
@@ -55,8 +55,8 @@ icon: "fa-folder-open"
 
 ### [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)
 
-- **한 일**: 원본 DB 변경을 Debezium으로 Kafka에 발행하고, CDC 토픽 하나를 적재·트리거(내부 API 호출)·외부 발행·지연 측정 커넥터가 각자 소비하는 구조를 EKS 위 Kafka Connect로 운영했습니다. 설정으로 안 풀리는 문제는 오픈소스 코드를 직접 고쳤습니다.
-- **결과**: 원본 DB 변경부터 Kafka 레코드가 만들어지기까지 평균 약 0.8초입니다(7일 운영 지표). API 연동용으로 만든 분배·트리거 커넥터는 연동이 필요 없어지면서 운영을 종료했습니다.
+원본 DB 변경부터 Kafka 레코드 생성까지 평균 약 0.8초(7일 운영 지표)
+{: .outcome}
 
 </div>
 
@@ -66,8 +66,8 @@ icon: "fa-folder-open"
 
 ### [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
 
-- **한 일**: CDC 이벤트를 Iceberg에 적재하는 Kafka Connect sink를 만들어 운영했습니다(컬렉션 16개, 10분 표본 기준 초당 약 720건). 적재가 느려지자 원인을 커밋 경합으로 짚고 buffer + Spark 배치 구조로 바꿨습니다.
-- **결과**: 한 테이블에 동시에 커밋하던 writer를 최대 8개에서 1개로, 커밋을 몇 초마다에서 10분마다 1회로 줄였고, 변경마다 쌓이던 삭제용 파일을 없앴습니다. 분석 요구 사항이 정해지지 않아 조직 결정으로 일몰했습니다.
+테이블당 커밋 주체 8개 → 1개, 커밋 몇 초마다 → 10분마다 1회
+{: .outcome}
 
 </div>
 
@@ -77,8 +77,8 @@ icon: "fa-folder-open"
 
 ### [상품 이미지에서 검색 키워드 추출: OCR·생성형 AI 파이프라인](/portfolio/product-image-keywords)
 
-- **한 일**: 상품 상세 이미지의 글자를 읽어 생성형 AI로 검색 키워드를 만드는 팀 파이프라인에서, OCR·생성형 AI 연동 영역을 설계·구현했습니다. 호출은 가격표 기준 비용이 절반인 배치 예측으로 처리했습니다.
-- **결과**: 상품 약 5만 개를 처리해 키워드를 상품 검색에 시범 적용했습니다. 원본 이미지 오류로 시범 적용이 끝나 파이프라인 운영을 종료했습니다.
+상품 약 5만 개를 처리해 키워드를 상품 검색에 시범 적용
+{: .outcome}
 
 </div>
 
@@ -145,5 +145,3 @@ icon: "fa-folder-open"
 | [GitHub.io 구축하기](/2020/07/30/post-github-io.html) | 이 블로그의 구성과 문서 형식 | — |
 
 </div>
-
-<script src="/assets/js/case-preview.js" defer></script>
