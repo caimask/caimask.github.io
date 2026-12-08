@@ -115,26 +115,18 @@ icon: "fa-folder-open"
 
 ## 작업 기록과 회고 {#docs}
 
-진행 과정, 판단 근거, 회고를 그대로 남긴 기록입니다. 글마다 핵심 판단 하나와 그 이유를 한 줄로 적었습니다. 무엇을 했는지는 위 사례 페이지만으로 파악할 수 있고, 이 기록은 세부 근거가 궁금할 때 보시면 됩니다.
+진행 과정, 판단 근거, 회고를 남긴 기록입니다. 글마다 결론 하나를 제목으로 뽑았습니다.
 
-- **이벤트 기반 파이프라인**
-  - 후속 시스템 연동은 별도 서비스 대신 Kafka Connect 플러그인으로: offset 관리, 재시도, DLQ를 런타임에 맡기고 플러그인에는 변환과 호출만 남김 → [커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html)
-  - 설정으로 안 풀리는 문제는 오픈소스 코드를 같은 버전 tag에서 최소로 수정: 대가는 버전을 올릴 때 패치를 다시 옮겨야 한다는 점 → [Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html)
-- **CDC → Iceberg**
-  - writer마다 몇 초마다 커밋 → 테이블당 한 곳에서 커밋: 느린 원인은 lock이 아니라 OCC 커밋 경합 → [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html)
-  - upsert 커넥터 → buffer sink 커넥터 + Spark 배치: equality delete를 없앤 대신 반영 지연이 최대 15~25분으로 늘어남 → [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)
-  - 회고: 커넥터를 둔 채 커밋만 묶었다면 스키마 변경 때 같은 커밋 안에서 중복 행이 생겼음 → [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html)
-- **Databricks 정책·IaC**
-  - 조직 단위 그룹·스키마 → product 단위 카탈로그: 조직 개편 때 소유권을 새 담당 조직으로 옮기기 어려웠음 → [정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html)
-- **로그 정의서 기반 입수**
-  - 추출 요청 대신 서비스가 정의서대로 로그를 남기고 데이터 쪽이 수집·검증·적재: 정의서를 등록하면 검증 기준과 테이블이 함께 생김 → [로그 정의서 기반 검증·적재 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html)
-- **상품 이미지 키워드 추출**
-  - 상품별 Gemini 호출 → Vertex AI 배치 예측: 당시 가격표 기준 비용이 절반이고, 요청과 응답이 테이블로 남음 → [OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html)
-- **글로벌 이벤트 영향도**
-  - 엔진보다 이벤트·영향의 정의를 먼저, 이벤트는 휴일부터: 정의 없는 엔진의 숫자는 검증된 숫자와 구분되지 않음 → [개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html)
-- **MWAA 입수 파이프라인**
-  - Glue 스케줄러 → MWAA, 실행 계층만 교체: 설정 테이블·입수 라이브러리·Spark job을 그대로 둬 대상 등록 절차가 바뀌지 않음 → [Glue 스케줄러를 MWAA로 옮긴 전환](/2026/10/23/glue-scheduler-to-mwaa.html)
-  - DAG 파일 나누기보다 파싱 경로의 외부 호출 제거가 먼저(미적용 계획): 파일마다 드는 고정 비용이 크면 나눌수록 N배 나빠짐 → [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html)
+- [느린 원인은 lock이 아니라 커밋 경합이었다](/2026/10/08/iceberg-commit-conflict-review.html)<span class="why">writer 최대 8개가 몇 초마다 커밋 → 테이블당 한 곳에서 10분마다 · CDC → Iceberg</span>
+- [커밋만 묶었다면 중복 행이 생겼을 것이다](/2026/10/20/toss-iceberg-cdc-compare.html)<span class="why">외부 사례와 비교한 회고. 스키마 변경 때 같은 커밋 안에서 중복 · CDC → Iceberg</span>
+- [권한은 조직이 아니라 product에 묶었다](/2026/11/27/databricks-catalog-governance-iac.html)<span class="why">조직 개편 때 소유권을 옮기기 어려웠음 → product 단위 카탈로그 · Databricks 정책·IaC</span>
+- [연동은 별도 서비스가 아니라 Kafka Connect 플러그인으로 만들었다](/2026/12/04/cdc-event-distribution-connectors.html)<span class="why">offset·재시도·DLQ는 런타임에 맡기고 플러그인에는 변환과 호출만 · 이벤트 기반 파이프라인</span>
+- [DAG 파일을 나누기 전에 파싱 중 외부 호출부터 빼야 한다](/2026/10/22/airflow-dynamic-dag-parsing-review.html)<span class="why">파일마다 고정 비용이 크면 나눌수록 N배 나빠짐(미적용 계획) · MWAA 입수 파이프라인</span>
+- [분석 엔진보다 이벤트 정의가 먼저다](/2026/12/01/global-event-impact-holiday-fx.html)<span class="why">정의 없는 엔진의 숫자는 검증된 숫자와 구분되지 않음 → 휴일부터 · 글로벌 이벤트 영향도</span>
+{: .decisions}
+
+그 밖의 기록: [buffer sink + Spark 배치 리뷰](/2026/10/15/buffer-writer-batch-review.html) · [Kafka Connect 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) · [Glue 스케줄러 → MWAA 전환](/2026/10/23/glue-scheduler-to-mwaa.html) · [로그 정의서 기반 검증·적재](/2026/12/03/log-definition-validation-ingestion.html) · [상품 이미지 OCR·생성형 AI 파이프라인](/2026/12/03/product-image-keyword-extraction.html)
+{: .more-docs}
 
 ## 기초 기술 노트 {#notes}
 
