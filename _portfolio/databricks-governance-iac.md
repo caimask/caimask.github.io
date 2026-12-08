@@ -123,10 +123,5 @@ Databricks(Unity Catalog)의 데이터 공간·권한 정책을 제안하고, �
 
 ## 상세 문서 {#docs}
 
-<div class="table-wrap" markdown="1">
-
-| 문서 | 내용 |
-| --- | --- |
-| [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | 카탈로그·관리자·외부 데이터 정책, 관리 단위 전환, product 표준 모듈의 구조 결정, 운영 중 고친 문제와 당시 가정 |
-
-</div>
+- [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html)<span class="why">카탈로그·관리자·외부 데이터 정책, 관리 단위 전환, product 표준 모듈의 구조 결정, 운영 중 고친 문제와 당시 가정</span>
+{: .headlines}

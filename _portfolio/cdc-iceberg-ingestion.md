@@ -105,9 +105,10 @@ CDC 이벤트를 Kafka에서 Apache Iceberg로 적재하는 Kafka Connect sink�
 
 일몰 후 전체 구조를 다시 검토해 찾은 항목입니다. 시스템이 운영되지 않으므로 적용하지 않았고, 같은 구조를 다시 만든다면 먼저 고칠 항목으로 정리했습니다.
 
-- **버퍼에서 배치로 넘어가는 지점의 누락 위험**: 배치가 현재 시각만 보고 윈도우가 끝났다고 판단해, 늦게 도착한 버퍼 파일이 처리되지 않을 수 있습니다. → 윈도우 단위가 아니라 파일 단위로 증분 처리합니다.
-- **정합성**: mirror `MERGE`에 넣을 변경을 고르는 쿼리와 변경 순서 값의 인코딩에서 변경이 빠지거나 순서가 뒤바뀔 수 있습니다. → 키별 최신 1건을 고르고 버전을 비교하며, 순서 값을 다시 인코딩합니다.
-- **시간이 갈수록 느려지는 구조**: `MERGE`의 log 전체 스캔, 파티션 없는 copy-on-write mirror, 10분 단위 파티션. → 윈도우 범위만 읽고, 일 파티션과 merge-on-read를 검토합니다.
+- **버퍼에서 배치로 넘어가는 지점의 누락 위험** 배치가 현재 시각만 보고 윈도우가 끝났다고 판단해, 늦게 도착한 버퍼 파일이 처리되지 않을 수 있습니다.<span class="fix">윈도우 단위가 아니라 파일 단위로 증분 처리합니다.</span>
+- **정합성** mirror `MERGE`에 넣을 변경을 고르는 쿼리와 변경 순서 값의 인코딩에서 변경이 빠지거나 순서가 뒤바뀔 수 있습니다.<span class="fix">키별 최신 1건을 고르고 버전을 비교하며, 순서 값을 다시 인코딩합니다.</span>
+- **시간이 갈수록 느려지는 구조** `MERGE`의 log 전체 스캔, 파티션 없는 copy-on-write mirror, 10분 단위 파티션.<span class="fix">윈도우 범위만 읽고, 일 파티션과 merge-on-read를 검토합니다.</span>
+{: .items}
 
 > **배운 점**
 >
@@ -133,13 +134,8 @@ CDC 이벤트를 Kafka에서 Apache Iceberg로 적재하는 Kafka Connect sink�
 
 ## 상세 문서 {#docs}
 
-<div class="table-wrap" markdown="1">
-
-| 문서 | 내용 |
-| --- | --- |
-| [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) | 커넥터가 느렸던 원인, OCC와 lock의 차이, 삭제 방식 비교, 테이블 운영 최적화, 직접 구현한 이유 |
-| [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | 전환한 구조의 성과와 사후 검토로 찾은 결함(B1~B6, SP1~SP10), 개선안과 우선순위 |
-| [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html) | 외부 사례와 비교, 커밋을 묶을 때 생기는 정합성 문제와 구현 경로 |
-| [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline) | 이 적재가 속한 상위 구조. CDC 토픽 하나를 여러 서비스가 각자 소비하는 방식과 Kafka Connect 운영 기반 |
-
-</div>
+- [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html)<span class="why">커넥터가 느렸던 원인, OCC와 lock의 차이, 삭제 방식 비교, 테이블 운영 최적화, 직접 구현한 이유</span>
+- [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)<span class="why">전환한 구조의 성과와 사후 검토로 찾은 결함(B1~B6, SP1~SP10), 개선안과 우선순위</span>
+- [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html)<span class="why">외부 사례와 비교, 커밋을 묶을 때 생기는 정합성 문제와 구현 경로</span>
+- [이벤트 기반 데이터 파이프라인 구축](/portfolio/event-driven-pipeline)<span class="why">이 적재가 속한 상위 구조. CDC 토픽 하나를 여러 서비스가 각자 소비하는 방식과 Kafka Connect 운영 기반</span>
+{: .headlines}

@@ -122,10 +122,5 @@ author: caimask
 
 ## 상세 문서 {#docs}
 
-<div class="table-wrap" markdown="1">
-
-| 문서 | 내용 |
-| --- | --- |
-| [글로벌 이벤트 영향도 분석의 개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html) | 개념 문서의 핵심과 원칙, 휴일 달력과 버전 관리, 지수 평가 방법, 환율 출처 선택, 구조에 대한 결정 |
-
-</div>
+- [글로벌 이벤트 영향도 분석의 개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html)<span class="why">개념 문서의 핵심과 원칙, 휴일 달력과 버전 관리, 지수 평가 방법, 환율 출처 선택, 구조에 대한 결정</span>
+{: .headlines}

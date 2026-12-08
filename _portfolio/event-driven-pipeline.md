@@ -125,12 +125,7 @@ author: caimask
 
 ## 상세 문서 {#docs}
 
-<div class="table-wrap" markdown="1">
-
-| 문서 | 내용 |
-| --- | --- |
-| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html) | 분배 커넥터의 이벤트 모델·필터·설정 구조, 트리거의 호출과 DLQ, 지연 측정 방식, 회고 E1~E3 |
-| [쿠버네티스 위 Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) | EKS·Helm 클러스터 구성, 커넥터 배포 CI, Avro Converter·Debezium 패치의 원인과 대가 |
-| [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion) | 같은 CDC 토픽을 데이터 레이크에 적재한 사례. 커밋 경합과 구조 전환 |
-
-</div>
+- [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html)<span class="why">분배 커넥터의 이벤트 모델·필터·설정 구조, 트리거의 호출과 DLQ, 지연 측정 방식, 회고 E1~E3</span>
+- [쿠버네티스 위 Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html)<span class="why">EKS·Helm 클러스터 구성, 커넥터 배포 CI, Avro Converter·Debezium 패치의 원인과 대가</span>
+- [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)<span class="why">같은 CDC 토픽을 데이터 레이크에 적재한 사례. 커밋 경합과 구조 전환</span>
+{: .headlines}

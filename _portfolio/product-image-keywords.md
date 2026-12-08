@@ -114,10 +114,5 @@ author: caimask
 
 ## 상세 문서 {#docs}
 
-<div class="table-wrap" markdown="1">
-
-| 문서 | 내용 |
-| --- | --- |
-| [상품 이미지에서 검색 키워드를 뽑는 OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html) | 전체 구조와 역할 분담, 이미지 분할 병합, 배치 예측 전환, 출력 안정화, GCP–Databricks 인증, 장소 추출을 뺀 이유, 회고 |
-
-</div>
+- [상품 이미지에서 검색 키워드를 뽑는 OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html)<span class="why">전체 구조와 역할 분담, 이미지 분할 병합, 배치 예측 전환, 출력 안정화, GCP–Databricks 인증, 장소 추출을 뺀 이유, 회고</span>
+{: .headlines}

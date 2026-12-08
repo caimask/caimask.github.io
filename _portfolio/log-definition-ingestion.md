@@ -95,10 +95,5 @@ author: caimask
 
 ## 상세 문서 {#docs}
 
-<div class="table-wrap" markdown="1">
-
-| 문서 | 내용 |
-| --- | --- |
-| [로그 정의서로 서비스 로그를 검증해 데이터 레이크에 적재하는 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html) | 배경, 전체 구조와 역할, 정의서 형식과 구조, 등록과 버전 관리, 수집과 검증, 수치 확인, 운영하며 바꾼 것, 회고 |
-
-</div>
+- [로그 정의서로 서비스 로그를 검증해 데이터 레이크에 적재하는 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html)<span class="why">배경, 전체 구조와 역할, 정의서 형식과 구조, 등록과 버전 관리, 수집과 검증, 수치 확인, 운영하며 바꾼 것, 회고</span>
+{: .headlines}

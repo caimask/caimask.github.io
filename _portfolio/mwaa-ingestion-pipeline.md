@@ -91,8 +91,9 @@ Glue Trigger가 매시 스케줄러 job을 깨우면, 스케줄러가 수집 그
 
 ## 다음 과제 {#next}
 
-- **파싱 과부하 개선 적용**: 위 순서대로 적용하고, 파일별 파싱 시간과 태스크 대기 시간을 적용 전후로 비교합니다.
-- **Airflow 버전 업그레이드**: 워커에서 DAG 하나만 만드는 데 쓰는 `get_parsing_context()`는 Airflow 2.4부터 있어, 2.2.2 환경을 올리는 것이 선행 조건입니다.
+- **파싱 과부하 개선 적용** 위 순서대로 적용하고, 파일별 파싱 시간과 태스크 대기 시간을 적용 전후로 비교합니다.
+- **Airflow 버전 업그레이드** 워커에서 DAG 하나만 만드는 데 쓰는 `get_parsing_context()`는 Airflow 2.4부터 있어, 2.2.2 환경을 올리는 것이 선행 조건입니다.
+{: .items}
 
 > **배운 점**
 >
@@ -115,11 +116,6 @@ Glue Trigger가 매시 스케줄러 job을 깨우면, 스케줄러가 수집 그
 
 ## 상세 문서 {#docs}
 
-<div class="table-wrap" markdown="1">
-
-| 문서 | 내용 |
-| --- | --- |
-| [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html) | 전환 전 구조, 옮긴 이유, MWAA 환경 구성, 스케줄러 기능을 Airflow로 대응시킨 방식, Glue 오퍼레이터, Glue 4.0 전환 |
-| [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html) | 파싱 시점과 비용 계산, 발견한 결함, 개선안 코드, 파일 하나와 파일 N개의 비용 계산, 적용 순서 |
-
-</div>
+- [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html)<span class="why">전환 전 구조, 옮긴 이유, MWAA 환경 구성, 스케줄러 기능을 Airflow로 대응시킨 방식, Glue 오퍼레이터, Glue 4.0 전환</span>
+- [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html)<span class="why">파싱 시점과 비용 계산, 발견한 결함, 개선안 코드, 파일 하나와 파일 N개의 비용 계산, 적용 순서</span>
+{: .headlines}
