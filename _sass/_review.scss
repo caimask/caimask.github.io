@@ -179,7 +179,10 @@ html[data-theme="dark"] {
   overflow-x: auto;
 }
 .post-content .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.post-content .flow-col { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.post-content .flow-col {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  border-left: 2px solid var(--link); padding-left: 8px;
+}
 .post-content .flow .label { font-weight: 600; color: var(--meta); min-width: 4.5em; }
 .post-content .flow .arr { color: var(--meta); }
 .post-content .flow .node,
