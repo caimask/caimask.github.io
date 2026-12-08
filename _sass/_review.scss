@@ -142,3 +142,86 @@ html[data-theme="dark"] {
 @media (max-width: 576px) {
   .post-content .summary, .post-content .toc { padding-left: 0.9em; padding-right: 0.9em; }
 }
+
+/* question toggles: <div class="qa"> with <details><summary> */
+.post-content .qa { margin: 1em 0 1.5em; }
+.post-content .qa details {
+  background: var(--review-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 2px 2px var(--review-shadow);
+  margin-bottom: 8px;
+}
+.post-content .qa summary {
+  cursor: pointer;
+  padding: 0.55em 1em;
+  font-weight: 600;
+  font-size: 0.95em;
+}
+.post-content .qa summary:hover { color: var(--link); }
+.post-content .qa details[open] summary { border-bottom: 1px solid var(--border); }
+.post-content .qa details ul { margin: 0; padding: 0.6em 1em 0.3em 2.2em; font-size: 0.88em; }
+.post-content .qa details li { margin-bottom: 0.4em; }
+
+/* flow diagrams: <div class="flow"> rows of .node joined by .arr */
+.post-content .flow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 1em 0 0.4em;
+  padding: 0.9em 1em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--review-surface);
+  box-shadow: 0 2px 2px var(--review-shadow);
+  font-size: 0.78em;
+  line-height: 1.35;
+  overflow-x: auto;
+}
+.post-content .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.post-content .flow-col { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.post-content .flow .label { font-weight: 600; color: var(--meta); min-width: 4.5em; }
+.post-content .flow .arr { color: var(--meta); }
+.post-content .flow .node,
+.post-content .flow-legend .key {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.3em 0.65em;
+  background: var(--review-th);
+}
+.post-content .flow .node small { display: block; color: var(--meta); font-size: 0.86em; }
+.post-content .flow .node.mine,
+.post-content .flow-legend .key.mine { border: 2px solid var(--link); }
+.post-content .flow .node.part,
+.post-content .flow-legend .key.part { border: 2px dashed var(--link); }
+.post-content p.flow-legend { font-size: 0.75em; color: var(--meta); margin-bottom: 1.5em; }
+.post-content p.flow-legend .key { padding: 0 0.5em; margin-right: 0.3em; }
+
+/* case preview popup (assets/js/case-preview.js) */
+dialog.case-preview {
+  margin: auto;
+  width: min(680px, 92vw);
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--review-surface);
+  color: var(--text);
+  box-shadow: 0 8px 30px var(--review-shadow);
+}
+dialog.case-preview::backdrop { background: rgba(0, 0, 0, 0.45); }
+dialog.case-preview .cp-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1em;
+  padding: 0.9em 1.2em 0.6em;
+  border-bottom: 1px solid var(--border);
+}
+dialog.case-preview .cp-head h3 { margin: 0; font-size: 1.1em; }
+dialog.case-preview .cp-close {
+  border: 0; background: none; color: var(--meta); font-size: 1.4em; line-height: 1; cursor: pointer;
+}
+dialog.case-preview .cp-body { padding: 0.6em 1.2em; overflow-y: auto; max-height: 60vh; font-size: 0.9em; }
+dialog.case-preview .cp-body h2 { display: none; }
+dialog.case-preview .cp-body li { margin-bottom: 0.5em; }
+dialog.case-preview .cp-foot { padding: 0.6em 1.2em 0.9em; border-top: 1px solid var(--border); text-align: right; }
+dialog.case-preview .cp-foot a { font-weight: 600; }
