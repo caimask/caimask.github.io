@@ -36,15 +36,44 @@ Databricks(Unity Catalog)의 데이터 공간·권한 정책을 제안하고, �
 
 여러 팀이 Databricks를 함께 쓰기 시작하면서 데이터 공간과 권한을 정할 규칙이 필요했습니다. 처음에는 팀·부서 단위 그룹에 카탈로그 안의 스키마를 하나씩 주면 소유가 분명해진다고 보았습니다. 그런데 담당이 다른 조직으로 넘어가도 공간과 권한은 이전 조직 그룹에 묶여 있어, 소유권을 새 담당 조직으로 옮기기 어려웠습니다.
 
+## 구조 {#architecture}
+
+<div class="flow">
+<div class="flow-row"><span class="node">신청 값<small>신청서 항목과 1:1</small></span><span class="arr">→</span><span class="node mine">product 표준 모듈<small>Terraform · Terragrunt, CI는 OIDC로 인증</small></span><span class="arr">→</span><div class="flow-col"><span class="node">account<small>owner 그룹 · 환경별 SP · 예산</small></span><span class="node">카탈로그 &lt;product&gt;_dev · _prod<small>권한 · 태그 · dev에서 prod 읽기만 허용</small></span><span class="node">workspace<small>작업 디렉터리 · secret scope</small></span></div></div>
+</div>
+
+<p class="flow-legend"><span class="key mine">본인</span> <span class="key">기존 구성·데이터</span></p>
+
 ## 핵심 판단 {#decisions}
 
-<div class="table-wrap" markdown="1">
+<div class="qa" markdown="1">
 
-| 당시 가정 | 확인한 사실 | 그래서 한 일 |
-| --- | --- | --- |
-| 조직 단위 그룹과 그룹별 스키마면 소유와 책임이 분명하다 | 조직 개편 때 소유권과 권한을 이전 조직에서 새 담당 조직으로 옮기기 어려움 | 관리 단위를 product로, 데이터 공간을 스키마에서 카탈로그로 바꿈. 카탈로그 권한이 하위에 상속되어 관리가 단순해짐 |
-| SP를 그룹 멤버로 두면 권한 관리가 한곳에 모인다 | 그룹을 바꾸면 SP의 실제 권한까지 함께 바뀜 | SP는 그룹에 넣지 않고 직접 grant. dev·prod 환경마다 권한을 가진 주체를 하나로 정해 다른 환경 권한으로 실행되는 오류를 막음 |
-| data source로 workspace ID를 조회해도 plan이 안정적이다 | `depends_on` 아래에서는 조회가 apply 단계로 미뤄져 무관한 grant·연결이 대량으로 바뀜 | 설정 파일만 읽는 정적 조회로 바꿔 ID를 plan 시점에 정함 |
+<details markdown="1">
+<summary>데이터 공간과 권한을 무엇 단위로 나눌까?</summary>
+
+- **당시 가정**: 조직 단위 그룹과 그룹별 스키마면 소유와 책임이 분명하다
+- **확인한 사실**: 조직 개편 때 소유권과 권한을 이전 조직에서 새 담당 조직으로 옮기기 어려움
+- **그래서 한 일**: 관리 단위를 product로, 데이터 공간을 스키마에서 카탈로그로 바꿈. 카탈로그 권한이 하위에 상속되어 관리가 단순해짐
+
+</details>
+
+<details markdown="1">
+<summary>SP를 그룹 멤버로 둬도 되나?</summary>
+
+- **당시 가정**: SP를 그룹 멤버로 두면 권한 관리가 한곳에 모인다
+- **확인한 사실**: 그룹을 바꾸면 SP의 실제 권한까지 함께 바뀜
+- **그래서 한 일**: SP는 그룹에 넣지 않고 직접 grant. dev·prod 환경마다 권한을 가진 주체를 하나로 정해 다른 환경 권한으로 실행되는 오류를 막음
+
+</details>
+
+<details markdown="1">
+<summary>workspace ID를 data source로 조회해도 plan이 안정적인가?</summary>
+
+- **당시 가정**: data source로 workspace ID를 조회해도 plan이 안정적이다
+- **확인한 사실**: `depends_on` 아래에서는 조회가 apply 단계로 미뤄져 무관한 grant·연결이 대량으로 바뀜
+- **그래서 한 일**: 설정 파일만 읽는 정적 조회로 바꿔 ID를 plan 시점에 정함
+
+</details>
 
 </div>
 

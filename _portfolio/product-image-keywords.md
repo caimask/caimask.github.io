@@ -36,17 +36,57 @@ author: caimask
 
 레저 상품은 상품명과 몇 가지 속성 말고는 정보 대부분이 상세 이미지에 있습니다. 이미지의 글자를 읽어 상품을 나타내는 키워드와 요약을 만들고, 이를 검색에 쓰려고 했습니다.
 
+## 구조 {#architecture}
+
+<div class="flow">
+<div class="flow-row"><span class="node">1 상품 정보 수집<small>Databricks job</small></span><span class="arr">→</span><span class="node part">2 대상 선정<small>Workflows 연결은 본인</small></span><span class="arr">→</span><span class="node part">3 이미지 병합<small>분할·겹침은 본인</small></span><span class="arr">→</span><span class="node mine">4 OCR·요청 생성<small>Cloud Vision</small></span><span class="arr">→</span><span class="node mine">5 배치 예측<small>Vertex AI · Gemini</small></span><span class="arr">→</span><span class="node part">6 결과 반영<small>job 빌드는 본인</small></span></div>
+</div>
+
+<p class="flow-legend"><span class="key mine">본인</span> <span class="key part">일부 본인</span> <span class="key">팀원·기존 구성</span></p>
+
 ## 핵심 판단 {#decisions}
 
-<div class="table-wrap" markdown="1">
+<div class="qa" markdown="1">
 
-| 무엇을 정해야 했나 | 판단 | 이유 |
-| --- | --- | --- |
-| 이어 붙인 이미지가 OCR 한도를 넘으면 | 여러 장으로 나누고, 앞 장 아래 300px를 다음 장 위에 겹침 | 한도를 넘으면 Cloud Vision이 이미지를 줄여 처리하고, 경계에 걸친 글자 줄은 잘림 |
-| 설정과 프롬프트를 어떻게 고를까 | 분류별 대표 상품 10개를 표본으로 정해 Cloud Vision 설정과 Gemini 프롬프트를 비교해 고르고, 이후 수정도 같은 표본으로 먼저 확인 | 같은 입력에서 나온 결과를 나란히 놓고 고르고, 수정의 영향도 같은 기준으로 확인 |
-| 생성형 AI를 어떻게 부를까 | 상품별 호출 대신, 요청을 BigQuery에 쌓아 Vertex AI 배치 예측으로 제출 | 요청이 많을 때 건별 호출보다 빨리 끝나고, 당시 가격표 기준 비용이 절반(Gemini 2.0 Flash 입력 100만 토큰당 $0.15 → $0.075). 요청과 응답이 테이블로 남아 SQL로 다시 볼 수 있음 |
-| 응답 형식을 어떻게 맞출까 | 프롬프트의 JSON 예시 대신 응답 형식(`response_schema`)으로 강제, 파싱은 실패해도 멈추지 않게 하고 실패를 따로 셈 | 일부 응답만 깨져도 결과를 푸는 SQL 전체가 멈췄음 |
-| 장소(POI) 추출을 둘까 | 확인 뒤 제거 | 당시 미리 보기 단계 기능의 결과에 사실이 아닌 정보가 많이 섞임 |
+<details markdown="1">
+<summary>이어 붙인 이미지가 OCR 한도를 넘으면?</summary>
+
+- **판단**: 여러 장으로 나누고, 앞 장 아래 300px를 다음 장 위에 겹침
+- **이유**: 한도를 넘으면 Cloud Vision이 이미지를 줄여 처리하고, 경계에 걸친 글자 줄은 잘림
+
+</details>
+
+<details markdown="1">
+<summary>설정과 프롬프트를 어떻게 고를까?</summary>
+
+- **판단**: 분류별 대표 상품 10개를 표본으로 정해 Cloud Vision 설정과 Gemini 프롬프트를 비교해 고르고, 이후 수정도 같은 표본으로 먼저 확인
+- **이유**: 같은 입력에서 나온 결과를 나란히 놓고 고르고, 수정의 영향도 같은 기준으로 확인
+
+</details>
+
+<details markdown="1">
+<summary>생성형 AI를 어떻게 부를까?</summary>
+
+- **판단**: 상품별 호출 대신, 요청을 BigQuery에 쌓아 Vertex AI 배치 예측으로 제출
+- **이유**: 요청이 많을 때 건별 호출보다 빨리 끝나고, 당시 가격표 기준 비용이 절반(Gemini 2.0 Flash 입력 100만 토큰당 $0.15 → $0.075). 요청과 응답이 테이블로 남아 SQL로 다시 볼 수 있음
+
+</details>
+
+<details markdown="1">
+<summary>응답 형식을 어떻게 맞출까?</summary>
+
+- **판단**: 프롬프트의 JSON 예시 대신 응답 형식(`response_schema`)으로 강제, 파싱은 실패해도 멈추지 않게 하고 실패를 따로 셈
+- **이유**: 일부 응답만 깨져도 결과를 푸는 SQL 전체가 멈췄음
+
+</details>
+
+<details markdown="1">
+<summary>장소(POI) 추출을 둘까?</summary>
+
+- **판단**: 확인 뒤 제거
+- **이유**: 당시 미리 보기 단계 기능의 결과에 사실이 아닌 정보가 많이 섞임
+
+</details>
 
 </div>
 

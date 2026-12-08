@@ -34,24 +34,11 @@ author: caimask
 
 ## 구조 {#architecture}
 
-```
-MongoDB ──(Debezium source)──▶ CDC 토픽
-                                 │
-          ┌──────────────────────┼──────────────────────┬──────────────────────┐
-          ▼                      ▼                      ▼                      ▼
-   이벤트 분배 커넥터       데이터 레이크 적재        외부 공개 발행          수집 지연 측정
-   (테이블·작업·키 필터)    (Iceberg sink →          (팀원 개발)            (10분 구간 집계
-          │                 buffer + Spark 배치)                           → CloudWatch Logs)
-    ┌─────┴──────┐
-    ▼            ▼
- 콘텐츠 토픽   보강 토픽
-    │            │
-    ▼            ▼
- 정합성 보정    콘텐츠 보강
- 트리거         트리거
- (gRPC 호출,   (gRPC 호출,
-  실패 → DLQ)   실패 → DLQ)
-```
+<div class="flow">
+<div class="flow-row"><span class="node">MongoDB</span><span class="arr">→</span><span class="node mine">Debezium source<small>필드 제외 코드 패치</small></span><span class="arr">→</span><span class="node">CDC 토픽</span><span class="arr">→</span><div class="flow-col"><div class="flow-row"><span class="node mine">이벤트 분배<small>운영 종료</small></span><span class="arr">→</span><span class="node">콘텐츠·보강 토픽</span><span class="arr">→</span><span class="node mine">트리거 2종<small>gRPC 호출, 실패 → DLQ, 운영 종료</small></span></div><span class="node mine">데이터 레이크 적재<small>Iceberg sink → buffer + Spark 배치</small></span><span class="node">외부 공개 발행<small>팀원 개발</small></span><span class="node mine">수집 지연 측정<small>10분 구간 집계 → CloudWatch Logs</small></span></div></div>
+</div>
+
+<p class="flow-legend"><span class="key mine">본인</span> <span class="key">팀원·원천</span> 커넥터는 모두 본인이 구성한 EKS 위 Kafka Connect 클러스터에서 돌았습니다.</p>
 
 <div class="table-wrap" markdown="1">
 
@@ -69,16 +56,55 @@ MongoDB ──(Debezium source)──▶ CDC 토픽
 
 ## 핵심 판단 {#decisions}
 
-<div class="table-wrap" markdown="1">
+<div class="qa" markdown="1">
 
-| 판단 | 한 일 |
-| --- | --- |
-| 후속 시스템 연동은 Kafka Connect 플러그인으로 | offset 커밋, task 분산, 재시도, DLQ는 런타임에 맡기고 플러그인에는 변환과 호출만 둠. 처리량은 `tasks.max`로 조절하고, 배포는 설정 JSON 하나로 반영 |
-| 후속 시스템에는 "실제로 바뀐 것"만 | 생성과, 수정 시각이 바뀐 수정만 분배. 메시지에는 문서 내용 없이 엔티티 종류, 키, 작업 코드, 작업 시각만 실음 |
-| 분배 규칙은 설정으로 | 분배 대상마다 토픽·테이블·작업 코드·키 필드를 설정으로 두고, 키 필드가 없는 문서는 그 분배만 건너뜀 |
-| 외부 호출 실패는 레코드 단위로 격리 | 처음에는 로그만 남겼고, 이후 실패한 레코드를 DLQ 토픽에 남겨 다시 처리할 수 있게 함 |
-| 메시지 크기는 원본 단계에서 줄임 | Debezium 코드를 고쳐, 큰 본문 필드는 값을 빼고 바뀌었다는 사실만 남김 |
-| 지연은 숫자로 | 원본 변경 시각과 Debezium 처리 시각에서 Kafka 레코드 생성까지를 따로 계산해, 지연이 어느 구간에서 생기는지 구분 |
+<details markdown="1">
+<summary>후속 시스템 연동을 무엇으로 만들까?</summary>
+
+- **판단**: 후속 시스템 연동은 Kafka Connect 플러그인으로
+- **한 일**: offset 커밋, task 분산, 재시도, DLQ는 런타임에 맡기고 플러그인에는 변환과 호출만 둠. 처리량은 `tasks.max`로 조절하고, 배포는 설정 JSON 하나로 반영
+
+</details>
+
+<details markdown="1">
+<summary>후속 시스템에 무엇을 보낼까?</summary>
+
+- **판단**: 후속 시스템에는 "실제로 바뀐 것"만
+- **한 일**: 생성과, 수정 시각이 바뀐 수정만 분배. 메시지에는 문서 내용 없이 엔티티 종류, 키, 작업 코드, 작업 시각만 실음
+
+</details>
+
+<details markdown="1">
+<summary>분배 규칙은 어디에 둘까?</summary>
+
+- **판단**: 분배 규칙은 설정으로
+- **한 일**: 분배 대상마다 토픽·테이블·작업 코드·키 필드를 설정으로 두고, 키 필드가 없는 문서는 그 분배만 건너뜀
+
+</details>
+
+<details markdown="1">
+<summary>외부 호출이 실패하면?</summary>
+
+- **판단**: 외부 호출 실패는 레코드 단위로 격리
+- **한 일**: 처음에는 로그만 남겼고, 이후 실패한 레코드를 DLQ 토픽에 남겨 다시 처리할 수 있게 함
+
+</details>
+
+<details markdown="1">
+<summary>메시지 크기는 어디서 줄일까?</summary>
+
+- **판단**: 메시지 크기는 원본 단계에서 줄임
+- **한 일**: Debezium 코드를 고쳐, 큰 본문 필드는 값을 빼고 바뀌었다는 사실만 남김
+
+</details>
+
+<details markdown="1">
+<summary>지연은 어떻게 확인할까?</summary>
+
+- **판단**: 지연은 숫자로
+- **한 일**: 원본 변경 시각과 Debezium 처리 시각에서 Kafka 레코드 생성까지를 따로 계산해, 지연이 어느 구간에서 생기는지 구분
+
+</details>
 
 </div>
 

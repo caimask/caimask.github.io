@@ -37,15 +37,45 @@ CDC 이벤트를 Kafka에서 Apache Iceberg로 적재하는 Kafka Connect sink�
 
 규모는 운영 중 버퍼에 남아 있던 10분 윈도우 하나(자정 시간대)를 표본으로 계산했습니다. 적재 대상은 컬렉션 16개로, 컬렉션마다 log·mirror 테이블이 하나씩(32개) 있었습니다. CDC 토픽(파티션 10개)에는 10분에 약 43만 건, 평균 초당 약 720건의 변경이 들어왔고, 그중 99.6%가 재고 컬렉션 4개의 수정 이벤트였습니다. 한 윈도우 표본이라 시간대에 따라 달라질 수 있습니다.
 
+## 구조 {#architecture}
+
+<div class="flow">
+<div class="flow-row"><span class="label">전환 전</span><span class="node">CDC 토픽</span><span class="arr">→</span><span class="node mine">Iceberg sink 커넥터<small>task 최대 8개가 몇 초마다 커밋</small></span><span class="arr">→</span><span class="node">Iceberg log·mirror 테이블</span></div>
+<div class="flow-row"><span class="label">전환 후</span><span class="node">CDC 토픽</span><span class="arr">→</span><span class="node mine">buffer sink 커넥터<small>10분 단위 Parquet</small></span><span class="arr">→</span><span class="node">S3 버퍼</span><span class="arr">→</span><span class="node mine">Spark 배치 job<small>10분 윈도우마다 테이블당 1회 커밋</small></span><span class="arr">→</span><div class="flow-col"><span class="node">log 테이블<small>append</small></span><span class="node">mirror 테이블<small>MERGE</small></span></div></div>
+</div>
+
+<p class="flow-legend"><span class="key mine">본인</span> <span class="key">기존 구성·데이터</span></p>
+
 ## 핵심 판단 {#decisions}
 
-<div class="table-wrap" markdown="1">
+<div class="qa" markdown="1">
 
-| 당시 가정 | 확인한 사실 | 그래서 한 일 |
-| --- | --- | --- |
-| table lock 때문에 느리고, "Iceberg도 row lock이 된다"면 업그레이드로 풀린다 | Iceberg는 쓰는 동안 테이블을 잠그지 않고 OCC로 커밋하고(이 환경의 Glue Catalog 기준), 커밋은 테이블당 한 번에 하나씩 반영됩니다. row-level concurrency는 Delta Lake 기능이고, 커밋 직렬화를 없애지 않습니다 | 커밋 경합 자체를 없애는 방향으로 설계를 바꿈 |
-| 커밋을 묶으면 중간 변경 이력이 사라진다 | 변경 이력은 스냅샷이 아니라 log 테이블의 **행**으로 보존됩니다. 커밋 주기와 상관이 없습니다. 단, 행 키인 순서 값이 같은 문서 안에서 유일해야 하고(이 순서 값 계산에도 결함이 있었습니다. [배치 적재 리뷰의 결함 SP3](/2026/10/15/buffer-writer-batch-review.html#batch) 참고), 행의 `after`는 변경 직후가 아니라 다시 조회한 시점의 문서입니다 | 커밋 주기를 10분으로 늘림 |
-| 처리량을 높이려면 커밋을 자주 해야 한다 | 커밋은 이미 쓴 파일 목록을 등록하는 단계라, 커밋을 한 곳에서 하면 커밋 주기는 처리량이 아니라 **데이터가 반영되기까지의 최소 지연**을 정합니다. 여러 곳에서 자주 커밋하면 재시도가 처리량을 깎습니다 | 쓰기는 병렬로, 커밋은 한 곳에서 |
+<details markdown="1">
+<summary>느렸던 원인이 table lock이었나?</summary>
+
+- **당시 가정**: table lock 때문에 느리고, "Iceberg도 row lock이 된다"면 업그레이드로 풀린다
+- **확인한 사실**: Iceberg는 쓰는 동안 테이블을 잠그지 않고 OCC로 커밋하고(이 환경의 Glue Catalog 기준), 커밋은 테이블당 한 번에 하나씩 반영됩니다. row-level concurrency는 Delta Lake 기능이고, 커밋 직렬화를 없애지 않습니다
+- **그래서 한 일**: 커밋 경합 자체를 없애는 방향으로 설계를 바꿈
+
+</details>
+
+<details markdown="1">
+<summary>커밋을 묶으면 중간 변경 이력이 사라지나?</summary>
+
+- **당시 가정**: 커밋을 묶으면 중간 변경 이력이 사라진다
+- **확인한 사실**: 변경 이력은 스냅샷이 아니라 log 테이블의 **행**으로 보존됩니다. 커밋 주기와 상관이 없습니다. 단, 행 키인 순서 값이 같은 문서 안에서 유일해야 하고(이 순서 값 계산에도 결함이 있었습니다. [배치 적재 리뷰의 결함 SP3](/2026/10/15/buffer-writer-batch-review.html#batch) 참고), 행의 `after`는 변경 직후가 아니라 다시 조회한 시점의 문서입니다
+- **그래서 한 일**: 커밋 주기를 10분으로 늘림
+
+</details>
+
+<details markdown="1">
+<summary>처리량을 높이려면 커밋을 자주 해야 하나?</summary>
+
+- **당시 가정**: 처리량을 높이려면 커밋을 자주 해야 한다
+- **확인한 사실**: 커밋은 이미 쓴 파일 목록을 등록하는 단계라, 커밋을 한 곳에서 하면 커밋 주기는 처리량이 아니라 **데이터가 반영되기까지의 최소 지연**을 정합니다. 여러 곳에서 자주 커밋하면 재시도가 처리량을 깎습니다
+- **그래서 한 일**: 쓰기는 병렬로, 커밋은 한 곳에서
+
+</details>
 
 </div>
 
