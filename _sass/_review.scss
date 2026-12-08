@@ -225,3 +225,14 @@ dialog.case-preview .cp-body h2 { display: none; }
 dialog.case-preview .cp-body li { margin-bottom: 0.5em; }
 dialog.case-preview .cp-foot { padding: 0.6em 1.2em 0.9em; border-top: 1px solid var(--border); text-align: right; }
 dialog.case-preview .cp-foot a { font-weight: 600; }
+
+/* decision headlines on the portfolio page: - [conclusion](post)<span class="why">...</span> */
+.post-content ul.decisions { list-style: none; padding-left: 0; margin: 1em 0 1.2em; }
+.post-content ul.decisions li {
+  border-left: 3px solid var(--link);
+  padding: 0.15em 0 0.15em 0.9em;
+  margin-bottom: 1em;
+}
+.post-content ul.decisions li > a { font-weight: 600; font-size: 1.02em; }
+.post-content ul.decisions .why { display: block; font-size: 0.8em; color: var(--meta); margin-top: 0.15em; }
+.post-content p.more-docs { font-size: 0.85em; color: var(--meta); }
