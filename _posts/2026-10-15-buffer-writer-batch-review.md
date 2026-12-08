@@ -108,6 +108,7 @@ S3 buffer/{topic}/{yyyyMMddHHmm}/{topic}+{partition}+{windowStartMs}.gz.parquet
 - **log 테이블을 `overwritePartitions`로 써서** 같은 윈도우를 다시 돌려도 중복이 생기지 않습니다.
 - **checkpoint보다 뒤처졌으면 루프를 돌며 따라잡게 했고,** 백필 경로도 분리했습니다.
 - **Debezium `capture.mode=change_streams_update_full`이라 update 이벤트의 `after`가 전체 문서입니다.** CDC source 커넥터(Debezium) 운영 설정이 이 값입니다. 그래서 mirror에서 모든 컬럼을 `UPDATE SET`하는 방식으로 설계했습니다. 다만 이 문서는 변경 시점이 아니라 change stream이 문서를 다시 조회한 시점의 상태입니다(`updateLookup`). 같은 문서가 짧은 간격으로 여러 번 바뀌면 앞 이벤트의 `after`에 뒤 변경이 이미 들어 있을 수 있습니다. 마지막 상태만 남기는 mirror에는 문제가 없지만, log 테이블의 이벤트별 `after`는 그 시점의 정확한 스냅샷이 아닐 수 있습니다.
+{: .items}
 
 ## 3. 핵심 위험: 윈도우 완료 판단 {#handoff}
 
@@ -294,9 +295,10 @@ WHERE (key, seq, kafka_ts, event_ts) IN (
   FROM log WHERE window_id = :w GROUP BY key)
 ```
 
-- **변경 누락**: 세 컬럼의 `max`를 따로 구하므로, 세 값이 한 행에서 나온다는 보장이 없습니다. 예를 들어 재전송된 이벤트처럼 순서 값(`seq`, 실제로는 `__source_ts_ms_ord`)이 가장 큰 행의 Kafka 시각(`kafka_ts`)이 가장 크지 않으면, 조건에 맞는 행이 없어 그 키의 변경이 mirror에 반영되지 않습니다.
-- **전체 스캔**: 바깥 `SELECT DISTINCT * FROM log`에 윈도우(`__p_id`) 조건을 넣지 않아 log 테이블 전체를 읽습니다. log가 쌓일수록 실행 시간이 계속 늘어납니다.
-- **중복 매칭**: 다른 윈도우에 같은 튜플을 가진 행이 있고 다른 컬럼 값이 조금이라도 다르면, 원본 행 여러 개가 같은 대상에 매칭되어 MERGE가 실패합니다.
+- **변경 누락** 세 컬럼의 `max`를 따로 구하므로, 세 값이 한 행에서 나온다는 보장이 없습니다. 예를 들어 재전송된 이벤트처럼 순서 값(`seq`, 실제로는 `__source_ts_ms_ord`)이 가장 큰 행의 Kafka 시각(`kafka_ts`)이 가장 크지 않으면, 조건에 맞는 행이 없어 그 키의 변경이 mirror에 반영되지 않습니다.
+- **전체 스캔** 바깥 `SELECT DISTINCT * FROM log`에 윈도우(`__p_id`) 조건을 넣지 않아 log 테이블 전체를 읽습니다. log가 쌓일수록 실행 시간이 계속 늘어납니다.
+- **중복 매칭** 다른 윈도우에 같은 튜플을 가진 행이 있고 다른 컬럼 값이 조금이라도 다르면, 원본 행 여러 개가 같은 대상에 매칭되어 MERGE가 실패합니다.
+{: .items}
 
 **개선 방향** 이번 윈도우만 읽고 `row_number`로 키별 최신 1건을 고릅니다. **상태** 미적용(6장 코드 예시).
 
@@ -442,6 +444,7 @@ CronJob 설정, 배치 모니터
 2. **배치는 지난 실행 이후 새로 생기거나 바뀐 파일을 처리합니다.** S3 `LastModified`를 기준으로 하거나, S3 이벤트를 SQS로 받습니다. 윈도우 경로와 상관없이 늦게 온 파일도 처리됩니다.
 3. **log 테이블 쓰기는 (topic, partition, offset) 기준 `MERGE … WHEN NOT MATCHED THEN INSERT`로 멱등하게 합니다.** 같은 파일을 다시 처리해도 중복이 생기지 않습니다.
 4. **mirror `MERGE`는 버전 비교 조건(아래)으로 늦게 온 과거 변경을 무시합니다.** 처리 순서가 결과에 영향을 주지 않게 됩니다.
+{: .items}
 
 윈도우 방식을 유지한다면 최소한 다음이 필요합니다.
 

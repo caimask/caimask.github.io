@@ -25,6 +25,7 @@ author: caimask
 2. **토스의 세 가지 문제는 제 커넥터 구조에서는 생길 조건이 없었습니다.** 일부러 막은 것이 아니라, 커밋을 `put()`마다 한 구조의 부수 효과입니다. 하지만 앞 문서에서 개선안으로 정리한 "커밋 묶기"를 적용하면, 그중 스키마 변경 문제(이슈 3)가 그대로 생긴다는 점을 이 비교로 확인했습니다. coordinator까지 도입하면 이슈 1, 2도 해당됩니다.
 3. **토스 방식을 구현하는 가장 짧은 길**은 제 커넥터에 ① 커밋을 일정 간격으로 묶고 ② `insertedRowMap`을 writer 밖의 레지스트리로 옮기는 것이라고 판단했습니다. 두 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 써서, 고칠 지점도 거의 같습니다.
 4. **토스 글은 Apache 공식 커넥터가 upsert를 지원하지 않는다고 밝혔습니다(2025년 9월 기준).** 앞 문서 8장에서 정리한 Apache 버전의 upsert 공백과 같은 내용입니다. 그래서 토스도 Databricks(Tabular) 버전을 썼습니다.
+{: .items}
 
 </div>
 
@@ -299,10 +300,11 @@ private boolean internalPosDelete(StructLike key) {
 
 ### 함께 정리할 것
 
-- **major mirror 테이블의 이중 writer**: snapshot 커넥터와 cdc upsert 커넥터를 시간으로 분리하거나, snapshot은 별도 테이블로 적재한 뒤 Spark `MERGE`로 반영할 계획입니다.
-- **`__source_ts_ms_ord` 인코딩**(배치 적재 리뷰 SP3): 같은 계산이 이 커넥터의 이벤트 변환기에도 있습니다.
-- **실패 시 writer abort**: 커밋 전에 예외가 나면 열린 writer와 교체된 writer의 파일을 모두 `abort()`해서 고아 파일을 남기지 않도록 합니다.
-- **컴팩션**: 커밋을 묶어도 equality delete는 계속 생깁니다. 「커밋 경합 리뷰」 7장의 증분 컴팩션을 함께 운영해야 합니다. 토스 글 댓글에서도 컴팩션 비용이 미해결 질문으로 남아 있습니다.
+- **major mirror 테이블의 이중 writer** snapshot 커넥터와 cdc upsert 커넥터를 시간으로 분리하거나, snapshot은 별도 테이블로 적재한 뒤 Spark `MERGE`로 반영할 계획입니다.
+- **`__source_ts_ms_ord` 인코딩 (배치 적재 리뷰 SP3)** 같은 계산이 이 커넥터의 이벤트 변환기에도 있습니다.
+- **실패 시 writer abort** 커밋 전에 예외가 나면 열린 writer와 교체된 writer의 파일을 모두 `abort()`해서 고아 파일을 남기지 않도록 합니다.
+- **컴팩션** 커밋을 묶어도 equality delete는 계속 생깁니다. 「커밋 경합 리뷰」 7장의 증분 컴팩션을 함께 운영해야 합니다. 토스 글 댓글에서도 컴팩션 비용이 미해결 질문으로 남아 있습니다.
+{: .items}
 
 ## 6. 코드 변경 사항 (2단계: coordinator) {#coord}
 
