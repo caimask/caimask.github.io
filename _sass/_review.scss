@@ -228,6 +228,8 @@ html[data-theme="dark"] {
 .post-content .case-cards .step { position: relative; transition: border-color 0.15s, box-shadow 0.15s; }
 .post-content .case-cards .step:hover { border-color: var(--link); box-shadow: 0 3px 8px var(--review-shadow); }
 .post-content .case-cards .step h3 a::after { content: ""; position: absolute; inset: 0; }
+/* the theme dims hovered links with filter, which would shrink the overlay to the title box */
+.post-content .case-cards .step h3 a:hover { filter: none; }
 .post-content .case-cards p.outcome { margin: 0.3em 0 0.2em; font-size: 0.95em; }
 .post-content .steps.case-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 1200px) { .post-content .steps.case-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
