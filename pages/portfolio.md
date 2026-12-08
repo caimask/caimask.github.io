@@ -34,7 +34,7 @@ icon: "fa-folder-open"
 
 ## 대표 사례 {#cases}
 
-지금 운영 중인 것은 Databricks 정책·IaC(product 8개), 이벤트 발행과 지연 측정 커넥터, 휴일 달력입니다. 나머지는 이관·일몰·종료했고, 사례마다 상태를 표시했습니다.
+지금 운영 중인 것은 Databricks 정책·IaC(product 8개), 이벤트 발행과 지연 측정 커넥터, 휴일 달력입니다. 나머지는 이관·일몰·종료했고, 사례마다 상태를 표시했습니다. 카드 제목을 누르면 사례 요약이 팝업으로 열리고, 거기서 사례 페이지로 들어갈 수 있습니다.
 
 <div class="steps" markdown="1">
 
@@ -115,25 +115,26 @@ icon: "fa-folder-open"
 
 ## 작업 기록과 회고 {#docs}
 
-진행 과정, 판단 근거, 회고를 그대로 남긴 기록입니다. 무엇을 했는지는 위 사례 페이지만으로 파악할 수 있고, 이 기록은 세부 근거가 궁금할 때 보시면 됩니다.
+진행 과정, 판단 근거, 회고를 그대로 남긴 기록입니다. 글마다 핵심 판단 하나와 그 이유를 한 줄로 적었습니다. 무엇을 했는지는 위 사례 페이지만으로 파악할 수 있고, 이 기록은 세부 근거가 궁금할 때 보시면 됩니다.
 
-<div class="table-wrap" markdown="1">
-
-| 기록 | 사례 | 내용 |
-| --- | --- | --- |
-| [CDC 이벤트 분배·트리거·지연 측정 커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html) | 이벤트 기반 파이프라인 | 분배·트리거·지연 측정 커넥터의 설계와 회고 |
-| [로그 정의서로 서비스 로그를 검증해 데이터 레이크에 적재하는 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html) | 로그 정의서 기반 입수 | 정의서 형식과 구조, 등록과 버전 관리, 수집과 검증, 수치 확인, 회고 |
-| [상품 이미지에서 검색 키워드를 뽑는 OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html) | 상품 이미지 키워드 추출 | 전체 구조와 역할 분담, 이미지 분할 병합, 배치 예측 전환, 출력 안정화, 회고 |
-| [글로벌 이벤트 영향도 분석의 개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html) | 글로벌 이벤트 영향도 | 개념 문서의 핵심과 원칙, 휴일 달력과 버전 관리, 지수 평가 방법, 환율 적재 |
-| [Databricks 데이터 공간·권한 정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html) | Databricks 정책·IaC | 정책 3가지, 관리 단위 전환, 표준 모듈 구조, 운영 중 고친 문제 |
-| [쿠버네티스 위 Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) | 이벤트 기반 파이프라인 | 클러스터 구성, 배포 방식, 오픈소스 패치의 이유 |
-| [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html) | CDC → Iceberg | 적재가 느려진 원인 분석 |
-| [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html) | CDC → Iceberg | 바꾼 적재 구조의 성과와 회고 |
-| [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html) | CDC → Iceberg | 공개된 외부 사례와 비교한 회고 |
-| [Glue 스케줄러를 MWAA로 옮긴 데이터 입수 파이프라인 전환](/2026/10/23/glue-scheduler-to-mwaa.html) | MWAA 입수 파이프라인 | 전환 과정과 MWAA 구성 |
-| [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html) | MWAA 입수 파이프라인 | 대상이 늘며 생긴 부하의 분석과 회고 |
-
-</div>
+- **이벤트 기반 파이프라인**
+  - 후속 시스템 연동은 별도 서비스 대신 Kafka Connect 플러그인으로: offset 관리, 재시도, DLQ를 런타임에 맡기고 플러그인에는 변환과 호출만 남김 → [커넥터 설계와 회고](/2026/12/04/cdc-event-distribution-connectors.html)
+  - 설정으로 안 풀리는 문제는 오픈소스 코드를 같은 버전 tag에서 최소로 수정: 대가는 버전을 올릴 때 패치를 다시 옮겨야 한다는 점 → [Kafka Connect 클러스터 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html)
+- **CDC → Iceberg**
+  - writer마다 몇 초마다 커밋 → 테이블당 한 곳에서 커밋: 느린 원인은 lock이 아니라 OCC 커밋 경합 → [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html)
+  - upsert 커넥터 → buffer sink 커넥터 + Spark 배치: equality delete를 없앤 대신 반영 지연이 최대 15~25분으로 늘어남 → [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)
+  - 회고: 커넥터를 둔 채 커밋만 묶었다면 스키마 변경 때 같은 커밋 안에서 중복 행이 생겼음 → [토스 Iceberg CDC 사례 비교](/2026/10/20/toss-iceberg-cdc-compare.html)
+- **Databricks 정책·IaC**
+  - 조직 단위 그룹·스키마 → product 단위 카탈로그: 조직 개편 때 소유권을 새 담당 조직으로 옮기기 어려웠음 → [정책 설계와 Terraform 구현](/2026/11/27/databricks-catalog-governance-iac.html)
+- **로그 정의서 기반 입수**
+  - 추출 요청 대신 서비스가 정의서대로 로그를 남기고 데이터 쪽이 수집·검증·적재: 정의서를 등록하면 검증 기준과 테이블이 함께 생김 → [로그 정의서 기반 검증·적재 구조 설계와 구현](/2026/12/03/log-definition-validation-ingestion.html)
+- **상품 이미지 키워드 추출**
+  - 상품별 Gemini 호출 → Vertex AI 배치 예측: 당시 가격표 기준 비용이 절반이고, 요청과 응답이 테이블로 남음 → [OCR·생성형 AI 파이프라인 설계와 회고](/2026/12/03/product-image-keyword-extraction.html)
+- **글로벌 이벤트 영향도**
+  - 엔진보다 이벤트·영향의 정의를 먼저, 이벤트는 휴일부터: 정의 없는 엔진의 숫자는 검증된 숫자와 구분되지 않음 → [개념 설계와 휴일·환율 데이터 구축](/2026/12/01/global-event-impact-holiday-fx.html)
+- **MWAA 입수 파이프라인**
+  - Glue 스케줄러 → MWAA, 실행 계층만 교체: 설정 테이블·입수 라이브러리·Spark job을 그대로 둬 대상 등록 절차가 바뀌지 않음 → [Glue 스케줄러를 MWAA로 옮긴 전환](/2026/10/23/glue-scheduler-to-mwaa.html)
+  - DAG 파일 나누기보다 파싱 경로의 외부 호출 제거가 먼저(미적용 계획): 파일마다 드는 고정 비용이 크면 나눌수록 N배 나빠짐 → [Airflow 동적 DAG 파싱 과부하 리뷰](/2026/10/22/airflow-dynamic-dag-parsing-review.html)
 
 ## 기초 기술 노트 {#notes}
 
@@ -152,3 +153,5 @@ icon: "fa-folder-open"
 | [GitHub.io 구축하기](/2020/07/30/post-github-io.html) | 이 블로그의 구성과 문서 형식 | — |
 
 </div>
+
+<script src="/assets/js/case-preview.js" defer></script>
