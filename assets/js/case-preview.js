@@ -1,4 +1,4 @@
-// Portfolio page: clicking a case card title opens that case's "한눈에 보기" summary in a dialog.
+// Portfolio page: clicking anywhere on a case card opens that case's "한눈에 보기" summary in a dialog.
 // Modified clicks and browsers without <dialog> keep the normal link.
 (function () {
   if (typeof HTMLDialogElement !== 'function') return;
@@ -38,17 +38,26 @@
     return cache[url];
   }
 
+  function open(a) {
+    var url = a.getAttribute('href');
+    title.textContent = a.textContent;
+    full.setAttribute('href', url);
+    body.textContent = '불러오는 중…';
+    dlg.showModal();
+    load(url).then(function (h) { body.innerHTML = h; },
+                   function () { window.location.href = url; });
+  }
+
   links.forEach(function (a) {
-    a.addEventListener('click', function (e) {
+    var card = a.closest('.step') || a;
+    card.classList.add('cp-card');
+    card.addEventListener('click', function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var hit = e.target.closest('a');
+      if (hit && hit !== a) return;               // other links in the card keep working
+      if (!hit && String(window.getSelection())) return;  // let the reader select text
       e.preventDefault();
-      var url = a.getAttribute('href');
-      title.textContent = a.textContent;
-      full.setAttribute('href', url);
-      body.textContent = '불러오는 중…';
-      dlg.showModal();
-      load(url).then(function (h) { body.innerHTML = h; },
-                     function () { window.location.href = url; });
+      open(a);
     });
   });
 })();
