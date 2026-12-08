@@ -123,7 +123,7 @@ icon: "fa-folder-open"
 - [연동은 별도 서비스가 아니라 Kafka Connect 플러그인으로 만들었다](/2026/12/04/cdc-event-distribution-connectors.html)<span class="why">offset·재시도·DLQ는 런타임에 맡기고 플러그인에는 변환과 호출만 · 이벤트 기반 파이프라인</span>
 - [DAG 파일을 나누기 전에 파싱 중 외부 호출부터 빼야 한다](/2026/10/22/airflow-dynamic-dag-parsing-review.html)<span class="why">파일마다 고정 비용이 크면 나눌수록 N배 나빠짐(미적용 계획) · MWAA 입수 파이프라인</span>
 - [분석 엔진보다 이벤트 정의가 먼저다](/2026/12/01/global-event-impact-holiday-fx.html)<span class="why">정의 없는 엔진의 숫자는 검증된 숫자와 구분되지 않음 → 휴일부터 · 글로벌 이벤트 영향도</span>
-{: .decisions}
+{: .headlines}
 
 그 밖의 기록: [buffer sink + Spark 배치 리뷰](/2026/10/15/buffer-writer-batch-review.html) · [Kafka Connect 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) · [Glue 스케줄러 → MWAA 전환](/2026/10/23/glue-scheduler-to-mwaa.html) · [로그 정의서 기반 검증·적재](/2026/12/03/log-definition-validation-ingestion.html) · [상품 이미지 OCR·생성형 AI 파이프라인](/2026/12/03/product-image-keyword-extraction.html)
 {: .more-docs}
