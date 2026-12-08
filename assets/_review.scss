@@ -1,0 +1,236 @@
+// Review document components for Type on Strap posts.
+// Used from md via kramdown: {: .callout .warn}, {: .q}, {: .meta},
+// <div class="summary|toc|table-wrap|steps|step|findings|finding" markdown="1">, <span class="pill ok">.
+// Colors come from the theme variables (--text, --meta, --link, --border, --blockquote ...),
+// so light/dark follows html[data-theme]. Plain CSS syntax on purpose: the artifact inlines this file as is.
+
+html, html[data-theme="light"] {
+  --review-surface: #ffffff;
+  --review-th: #f6f8f9;
+  --review-shadow: rgba(0, 0, 0, 0.1);
+  --review-ok: #2e7d32;
+  --review-warn: #a15c00;
+  --review-bad: #c0362c;
+}
+html[data-theme="dark"] {
+  --review-surface: #2d333b;
+  --review-th: #2A3444;
+  --review-shadow: rgba(0, 0, 0, 0.3);
+  --review-ok: #6bac00;
+  --review-warn: #d9b600;
+  --review-bad: #ff5c00;
+}
+
+/* lede metadata line under the intro */
+.post-content p.meta { color: var(--meta); font-size: 0.8em; }
+
+/* question lines and callouts share the theme's blockquote look */
+.post-content p.q {
+  border-left: 2px solid var(--blockquote-border);
+  background: var(--blockquote);
+  box-shadow: 0 2px 2px var(--review-shadow);
+  padding: 0.6em 1em;
+  font-size: 0.75em;
+}
+.post-content p.q strong { color: var(--link); }
+.post-content blockquote.callout { margin: 1em 0; font-size: 0.95em; }
+.post-content blockquote.callout p { margin-bottom: 0.4em; }
+.post-content blockquote.callout.ok { border-left-color: var(--review-ok); }
+.post-content blockquote.callout.ok strong { color: var(--review-ok); }
+.post-content blockquote.callout.warn { border-left-color: var(--review-warn); }
+.post-content blockquote.callout.warn strong { color: var(--review-warn); }
+.post-content blockquote.callout.bad { border-left-color: var(--review-bad); }
+.post-content blockquote.callout.bad strong { color: var(--review-bad); }
+.post-content blockquote.callout.info strong { color: var(--link); }
+
+/* cards */
+.post-content .summary,
+.post-content .toc,
+.post-content .step,
+.post-content .finding {
+  background: var(--review-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 2px 2px var(--review-shadow);
+  min-width: 0;
+}
+.post-content .summary { padding: 0.4em 1.2em 0.2em; margin: 1em 0 1.5em; }
+.post-content .toc { padding: 0.2em 1.2em 0.1em; margin: 0 0 1.5em; }
+.post-content .summary > h2:first-child,
+.post-content .toc > h3:first-child { margin-top: 0.5em; }
+.post-content .summary li { margin-bottom: 0.5em; }
+
+/* tables: own scroll box, natural column widths instead of the theme's fixed layout */
+.post-content .table-wrap {
+  overflow-x: auto;
+  margin: 1em 0 1.5em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--review-surface);
+  box-shadow: 0 2px 2px var(--review-shadow);
+}
+.post-content .table-wrap table {
+  display: table;
+  table-layout: auto;
+  width: 100%;
+  margin: 0;
+  word-wrap: normal;
+  font-size: 0.8em;
+  line-height: 1.5;
+}
+.post-content .table-wrap th,
+.post-content .table-wrap td {
+  font-size: 1em;
+  padding: 0.55em 0.9em;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.post-content .table-wrap th { background: var(--review-th); white-space: nowrap; font-size: 0.92em; }
+.post-content .table-wrap tr:last-child td { border-bottom: 0; }
+.post-content .table-wrap td code { white-space: nowrap; }
+
+/* severity / status badges */
+.post-content .pill {
+  display: inline-block;
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 0 0.5em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+.post-content .pill.ok { color: var(--review-ok); }
+.post-content .pill.warn { color: var(--review-warn); }
+.post-content .pill.bad { color: var(--review-bad); }
+.post-content .pill.info { color: var(--link); }
+
+/* plan steps */
+.post-content .steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin: 1em 0 1.5em;
+}
+.post-content .step { padding: 0.8em 1em; font-size: 0.9em; }
+.post-content .step h3 { font-size: 1.1em; margin: 0.1em 0 0.3em; }
+.post-content .step p { margin-bottom: 0.4em; }
+.post-content .step ul { margin: 0.2em 0 0.4em; padding-left: 1.2em; }
+.post-content .step li { margin-bottom: 0.25em; }
+.post-content .step .when {
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--link);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* findings (docs 02, 03) */
+.post-content .findings { display: flex; flex-direction: column; gap: 14px; margin: 1em 0 1.5em; }
+.post-content .finding { padding: 0.8em 1.1em; }
+.post-content .finding h3 { font-size: 1.05em; margin: 0.2em 0 0.4em; }
+.post-content .finding .id,
+.post-content .finding p.where {
+  font-family: Consolas, Menlo, Monaco, "Lucida Console", monospace;
+  font-size: 0.7em;
+  color: var(--meta);
+}
+.post-content .finding .id { font-size: 0.75em; margin-right: 0.2em; }
+
+@media (max-width: 576px) {
+  .post-content .summary, .post-content .toc { padding-left: 0.9em; padding-right: 0.9em; }
+}
+
+/* question toggles: <div class="qa"> with <details><summary> */
+.post-content .qa { margin: 1em 0 1.5em; }
+.post-content .qa details {
+  background: var(--review-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 2px 2px var(--review-shadow);
+  margin-bottom: 8px;
+}
+.post-content .qa summary {
+  cursor: pointer;
+  padding: 0.55em 1em;
+  font-weight: 600;
+  font-size: 0.95em;
+}
+.post-content .qa summary:hover { color: var(--link); }
+.post-content .qa details[open] summary { border-bottom: 1px solid var(--border); }
+.post-content .qa details ul { margin: 0; padding: 0.6em 1em 0.3em 2.2em; font-size: 0.88em; }
+.post-content .qa details li { margin-bottom: 0.4em; }
+
+/* flow diagrams: <div class="flow"> rows of .node joined by .arr */
+.post-content .flow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 1em 0 0.4em;
+  padding: 0.9em 1em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--review-surface);
+  box-shadow: 0 2px 2px var(--review-shadow);
+  font-size: 0.78em;
+  line-height: 1.35;
+  overflow-x: auto;
+}
+.post-content .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.post-content .flow-col {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  border-left: 2px solid var(--link); padding-left: 8px;
+}
+.post-content .flow .label { font-weight: 600; color: var(--meta); min-width: 4.5em; }
+.post-content .flow .arr { color: var(--meta); }
+.post-content .flow .node,
+.post-content .flow-legend .key {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.3em 0.65em;
+  background: var(--review-th);
+}
+.post-content .flow .node small { display: block; color: var(--meta); font-size: 0.86em; }
+.post-content .flow .node.mine,
+.post-content .flow-legend .key.mine { border: 2px solid var(--link); }
+.post-content .flow .node.part,
+.post-content .flow-legend .key.part { border: 2px dashed var(--link); }
+.post-content p.flow-legend { font-size: 0.75em; color: var(--meta); margin-bottom: 1.5em; }
+.post-content p.flow-legend .key { padding: 0 0.5em; margin-right: 0.3em; }
+
+/* headline lists: - [title](link)<span class="why">...</span>\n{: .headlines} */
+.post-content ul.headlines { list-style: none; padding-left: 0; margin: 1em 0 1.2em; }
+.post-content ul.headlines li {
+  border-left: 3px solid var(--link);
+  padding: 0.15em 0 0.15em 0.9em;
+  margin-bottom: 1em;
+}
+.post-content ul.headlines li > a { font-weight: 600; font-size: 1.02em; }
+.post-content ul.headlines .why { display: block; font-size: 0.8em; color: var(--meta); margin-top: 0.15em; }
+.post-content p.more-docs { font-size: 0.85em; color: var(--meta); }
+
+/* title-first lists: - **title** text<span class="fix">...</span>\n{: .items} */
+.post-content ul.items { list-style: none; padding-left: 0; }
+.post-content ul.items > li {
+  border-left: 3px solid var(--border);
+  padding: 0.1em 0 0.1em 0.9em;
+  margin-bottom: 0.9em;
+}
+.post-content ol.items > li { margin-bottom: 0.8em; }
+.post-content .items > li > strong:first-child { display: block; margin-bottom: 0.1em; }
+.post-content .items .fix { display: block; color: var(--meta); font-size: 0.9em; margin-top: 0.2em; }
+.post-content .items .fix::before { content: "→ 고칠 방향: "; font-weight: 600; }
+
+/* portfolio case cards: the title link covers the whole card */
+.post-content .case-cards .step { position: relative; transition: border-color 0.15s, box-shadow 0.15s; }
+.post-content .case-cards .step:hover { border-color: var(--link); box-shadow: 0 3px 8px var(--review-shadow); }
+.post-content .case-cards .step h3 a::after { content: ""; position: absolute; inset: 0; }
+/* the theme dims hovered links with filter, which would shrink the overlay to the title box */
+.post-content .case-cards .step h3 a:hover { filter: none; }
+.post-content .case-cards p.outcome { margin: 0.3em 0 0.2em; font-size: 0.95em; }
+.post-content .steps.case-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1200px) { .post-content .steps.case-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 576px) { .post-content .steps.case-cards { grid-template-columns: 1fr; } }
