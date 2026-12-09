@@ -93,6 +93,8 @@ Databricks를 여러 팀이 함께 쓰기 시작하면서 데이터 공간을 �
 
 </div>
 
+표는 정책 문서의 정의입니다. IaC 구현에서는 Product 카탈로그의 소유 그룹에 카탈로그 `ALL_PRIVILEGES`를 주었습니다. 쓰기 그룹에는 `USE_CATALOG`, `USE_SCHEMA`, `SELECT`, `MODIFY`, `CREATE_TABLE`, `CREATE_SCHEMA`를 주었습니다. Data Manager 정의에 없는 `MODIFY`가 있어서, 다른 사람이 만든 테이블의 데이터도 고칠 수 있습니다.
+
 Private·Public 카탈로그에서는 스키마를 미리 만들어 그룹마다 하나씩 주고, `CREATE_SCHEMA`는 아무에게도 주지 않았습니다. 같은 `ALL_PRIVILEGES`라도 카탈로그 수준에서 주면 스키마 생성 권한이 들어가고, 스키마 수준에서 주면 들어가지 않습니다. 그래서 Data Developer 권한은 각 그룹의 스키마에만 걸었습니다.
 
 ### 공유 방식: 테이블, Materialized View, View

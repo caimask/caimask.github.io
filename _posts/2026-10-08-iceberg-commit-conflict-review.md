@@ -12,7 +12,7 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 - **결과**: 커넥터를 고치는 대신 buffer sink 커넥터 + Spark 배치 구조로 전환했습니다. 전환한 구조는 [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에서 다룹니다.
 - **현재**: 적재 시스템은 조직 결정에 따라 일몰했고, 이 글은 일몰 후에 쓴 회고입니다.
 
-작성 2026-10-08 · 보강 2026-10-22 · 기간 2023-08 ~ 2024-12 · 역할: 커넥터 설계·개발, buffer + Spark 배치 구조로 전환, 적재 시스템 일몰 · Iceberg 1.4.3 · Glue Catalog
+작성 2026-10-08 · 보강 2026-10-22 · 기간 2023-08 ~ 2024-12 · 역할: 커넥터 설계·개발, buffer + Spark 배치 구조로 전환, 적재 시스템 일몰 · Iceberg 1.2.1 → 1.4.3 · Glue Catalog
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
@@ -592,6 +592,7 @@ equality delete 파일(content=2) 수가 data 파일 수에 가깝거나 더 많
 | **2023-08-31** | **자체 커넥터 개발 시작** (Iceberg 1.2.1, getindata 참고) |
 | 2023-09-19 | Tabular에 CDC/upsert용 ID 컬럼 설정 추가 (0.4.x → 0.5) |
 | 2023-11 ~ 12 | 자체 커넥터 운영 대응: create에도 delete 선행, 테이블별 병렬 처리 시도 후 원복 |
+| 2024-01 | 자체 커넥터의 Iceberg 라이브러리를 1.2.1에서 1.4.3으로 올림(Spark runtime 3.3 → 3.5) |
 | 2024-04-23 | Tabular에 MongoDB Debezium SMT가 처음 추가됨 |
 | 2024-04 ~ 06 | 자체 buffer sink 커넥터 + Spark 배치로 전환. 이때 공식 커넥터는 조사하지 않음 |
 | 2024-11 | Apache Iceberg 1.7.0에 Kafka Connect Sink 포함. **upsert는 빠짐** |
