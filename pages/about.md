@@ -10,7 +10,7 @@ tags: [About, Archive]
 
 경력이 길지만 지금도 직접 설계하고 코드를 쓰는 데이터 엔지니어입니다.
 
-- **지금도 실무자**: 이전 회사들에서는 개발 리더와 Technical Lead를 맡았지만, 지금 회사에서는 엔지니어로 일합니다. Kafka Connect 커넥터와 Iceberg 적재(지금은 일몰)를 직접 만들어 운영했고, Avro Converter·Debezium 코드를 고쳐 사내 이미지에 적용했습니다. 지금은 Databricks 권한 정책의 Terraform 모듈을 구현해 운영합니다.
+- **지금도 실무자**: 이전 회사들에서는 개발 리더와 Technical Lead를 맡았지만, 지금 회사에서는 엔지니어로 일합니다. Kafka Connect 커넥터와 Iceberg 적재(지금은 운영 종료)를 직접 만들어 운영했고, Avro Converter·Debezium 코드를 고쳐 사내 이미지에 적용했습니다. 지금은 Databricks 권한 정책의 Terraform 모듈을 구현해 운영합니다.
 - **여러 파트를 거친 경력**: 모바일 플랫폼, 게임 서버, 광고 플랫폼, 데이터 플랫폼을 차례로 거쳤습니다. 데이터를 만드는 쪽(서비스·서버)과 쓰는 쪽(분석)이 각각 무엇을 필요로 하는지 이해합니다.
 - **협업에서의 강점**: 그래서 다른 팀의 입장을 먼저 듣고 맞추는 일에 익숙합니다. 최근 조직 전체에 영향이 가는 작업에서는 서비스 개발팀 리더 전원을 인터뷰해 데이터 권한 정책에 합의했고, 그룹사 개발자·인프라 관리자와 함께 환경 구성과 공유 방식을 정했습니다.
 
@@ -40,7 +40,7 @@ tags: [About, Archive]
 - **[CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)**: 커밋 경합을 짚어 적재 구조를 전환
 - **[상품 이미지에서 검색 키워드 추출](/portfolio/product-image-keywords)**: OCR·생성형 AI 파이프라인의 AI 연동 영역 설계·구현
 
-그 밖에 [로그 정의서 기반 서비스 로그 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline), [글로벌 이벤트 영향도 분석](/portfolio/global-event-impact)(진행 중), [EKS에 올린 JupyterHub 분석 환경](/portfolio/jupyterhub-on-eks)(일몰)이 있습니다.
+그 밖에 [로그 정의서 기반 서비스 로그 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline), [글로벌 이벤트 영향도 분석](/portfolio/global-event-impact)(진행 중), [EKS에 올린 JupyterHub 분석 환경](/portfolio/jupyterhub-on-eks)(운영 종료)이 있습니다.
 
 > **[→ 포트폴리오에서 사례별 한 일과 판단, 회고 보기](/portfolio/)**
 {: .callout .info}

@@ -35,7 +35,7 @@ icon: "fa-folder-open"
 
 ## 대표 사례 {#cases}
 
-지금 운영 중인 것은 Databricks 정책·IaC(product 8개), 이벤트 발행과 지연 측정 커넥터, 휴일 달력입니다. 나머지는 이관·일몰·종료했고, 사례마다 상태를 표시했습니다.
+지금 운영 중인 것은 Databricks 정책·IaC(product 8개), 이벤트 발행과 지연 측정 커넥터, 휴일 달력입니다. 나머지는 이관하거나 운영을 종료했고, 사례마다 상태를 표시했습니다.
 
 <div class="steps case-cards" markdown="1">
 
@@ -63,7 +63,7 @@ product 8개를 같은 모듈로 운영, product 하나의 적용 작업 30분 ~
 
 <div class="step" markdown="1">
 
-<span class="pill warn">일몰</span> <span class="when">Kafka Connect · Iceberg · Spark</span>
+<span class="pill warn">운영 종료</span> <span class="when">Kafka Connect · Iceberg · Spark</span>
 
 ### [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
 
@@ -94,7 +94,7 @@ product 8개를 같은 모듈로 운영, product 하나의 적용 작업 30분 ~
 | [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 로그 관리 애플리케이션과 수신 Lambda를 개발 | <span class="pill info">이관</span> |
 | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG으로 관리 | <span class="pill info">이관</span> |
 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만듦. 휴일 달력은 해외 파트너사 서비스 운영 담당자가 운영에 참고, 휴일 지수는 분석가와 활용도 확인 중 | <span class="pill ok">운영 중</span> |
-| [EKS에 올린 JupyterHub 분석 환경 구성](/portfolio/jupyterhub-on-eks) | JupyterHub · Kubernetes(EKS) · EFS · ArgoCD | 단일 서버 JupyterHub를 EKS로 옮겨 사용자마다 노트북 pod를 실행하고, 노트북 노드는 0개부터 늘리는 구조로 운영. SQL 기반 분석이 주로 쓰여 일몰 | <span class="pill warn">일몰</span> |
+| [EKS에 올린 JupyterHub 분석 환경 구성](/portfolio/jupyterhub-on-eks) | JupyterHub · Kubernetes(EKS) · EFS · ArgoCD | 단일 서버 JupyterHub를 EKS로 옮겨 사용자마다 노트북 pod를 실행하고, 노트북 노드는 0개부터 늘리는 구조로 운영. SQL 기반 분석이 주로 쓰여 운영 종료 | <span class="pill warn">운영 종료</span> |
 
 </div>
 
