@@ -27,7 +27,7 @@ icon: "fa-folder-open"
 | 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) | [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline) |
 | 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | [상품 이미지 키워드 추출](/portfolio/product-image-keywords) |
 | 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도](/portfolio/global-event-impact) |
-| 분석 기반·데이터 활용 | 분석 환경 | JupyterHub · Kubernetes(EKS) · EFS · ArgoCD | [JupyterHub on EKS](/portfolio/jupyterhub-on-eks) |
+| 분석 기반·데이터 활용 | 분석 환경 | JupyterHub · Kubernetes(EKS) · EFS · ArgoCD | [EKS에 올린 JupyterHub](/portfolio/jupyterhub-on-eks) |
 
 </div>
 
@@ -94,7 +94,7 @@ product 8개를 같은 모듈로 운영, product 하나의 적용 작업 30분 ~
 | [로그 정의서 기반 서비스 로그 입수: 검증부터 데이터 레이크까지](/portfolio/log-definition-ingestion) | AWS Kinesis · Lambda · Glue · JSON Schema | 로그 정의서를 등록하면 검증 기준(JSON Schema)과 데이터 레이크 테이블이 함께 생기는 구조를 팀과 설계하고, 로그 관리 애플리케이션과 수신 Lambda를 개발 | <span class="pill info">이관</span> |
 | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) | Airflow(MWAA) · AWS Glue · Terraform | Glue 스케줄러를 MWAA로 옮겨 입수 단위 약 350~400개를 설정 기반 DAG으로 관리 | <span class="pill info">이관</span> |
 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) | Python · Databricks · Lakeview | 13개국 휴일 달력과 휴일 지수 평가·적용 작업을 만듦. 휴일 달력은 해외 파트너사 서비스 운영 담당자가 운영에 참고, 휴일 지수는 분석가와 활용도 확인 중 | <span class="pill ok">운영 중</span> |
-| [EKS 위 JupyterHub 분석 환경 구성](/portfolio/jupyterhub-on-eks) | JupyterHub · Kubernetes(EKS) · EFS · ArgoCD | 단일 서버 JupyterHub를 EKS로 옮겨 사용자마다 노트북 pod를 띄우고, 노트북 노드는 0개부터 늘리는 구조로 운영. SQL 기반 분석이 주로 쓰여 일몰 | <span class="pill warn">일몰</span> |
+| [EKS에 올린 JupyterHub 분석 환경 구성](/portfolio/jupyterhub-on-eks) | JupyterHub · Kubernetes(EKS) · EFS · ArgoCD | 단일 서버 JupyterHub를 EKS로 옮겨 사용자마다 노트북 pod를 실행하고, 노트북 노드는 0개부터 늘리는 구조로 운영. SQL 기반 분석이 주로 쓰여 일몰 | <span class="pill warn">일몰</span> |
 
 </div>
 
@@ -127,7 +127,7 @@ product 8개를 같은 모듈로 운영, product 하나의 적용 작업 30분 ~
 - [분석 엔진보다 이벤트 정의가 먼저다](/2026/12/01/global-event-impact-holiday-fx.html)<span class="why">정의 없는 엔진의 숫자는 검증된 숫자와 구분되지 않음 → 휴일부터 · 글로벌 이벤트 영향도</span>
 {: .headlines}
 
-그 밖의 기록: [buffer sink + Spark 배치 리뷰](/2026/10/15/buffer-writer-batch-review.html) · [Kafka Connect 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) · [Glue 스케줄러 → MWAA 전환](/2026/10/23/glue-scheduler-to-mwaa.html) · [로그 정의서 기반 검증·적재](/2026/12/03/log-definition-validation-ingestion.html) · [상품 이미지 OCR·생성형 AI 파이프라인](/2026/12/03/product-image-keyword-extraction.html) · [EKS 위 JupyterHub 분석 환경](/2026/12/11/jupyterhub-on-eks.html)
+그 밖의 기록: [buffer sink + Spark 배치 리뷰](/2026/10/15/buffer-writer-batch-review.html) · [Kafka Connect 구성과 오픈소스 패치](/2026/10/23/kafka-connect-platform.html) · [Glue 스케줄러 → MWAA 전환](/2026/10/23/glue-scheduler-to-mwaa.html) · [로그 정의서 기반 검증·적재](/2026/12/03/log-definition-validation-ingestion.html) · [상품 이미지 OCR·생성형 AI 파이프라인](/2026/12/03/product-image-keyword-extraction.html) · [EKS에 올린 JupyterHub 분석 환경](/2026/12/11/jupyterhub-on-eks.html)
 {: .more-docs}
 
 ## 기초 기술 노트 {#notes}
