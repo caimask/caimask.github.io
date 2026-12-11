@@ -74,7 +74,7 @@ product 8개를 같은 모듈로 운영, product 하나의 적용 작업 30분 ~
 
 <div class="step" markdown="1">
 
-<span class="pill warn">종료</span> <span class="when">GCP Workflows · Cloud Vision · Vertex AI · Gemini · BigQuery</span>
+<span class="pill warn">운영 종료</span> <span class="when">GCP Workflows · Cloud Vision · Vertex AI · Gemini · BigQuery</span>
 
 ### [상품 이미지에서 검색 키워드 추출: OCR·생성형 AI 파이프라인](/portfolio/product-image-keywords)
 
