@@ -100,7 +100,7 @@ author: caimask
 | 처리 상품 | 약 5만 개 (다시 처리한 건 제외), 하루 300~600개 (다시 처리한 건 포함) | <span class="pill ok">운영</span> |
 | 품질 | 표본 10개로 설정·프롬프트를 고르고, 운영 결과는 사람이 검수. 키워드·요약 모두 쓸 만한 품질이었으나 수치로 남기지 못함 | <span class="pill ok">검수</span> |
 | 쓰임 | 키워드는 상품 검색에 시범 적용, 요약은 직접 쓰지 않음 | <span class="pill warn">시범 적용</span> |
-| 현재 | 시범 적용에서 빠지며 운영 종료 | <span class="pill warn">종료</span> |
+| 현재 | 시범 적용에서 빠지며 운영 종료 | <span class="pill warn">운영 종료</span> |
 
 </div>
 

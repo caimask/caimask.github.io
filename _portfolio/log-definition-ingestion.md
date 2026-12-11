@@ -84,7 +84,7 @@ author: caimask
 | 입수와 검증 | API Gateway → Kinesis → 수신 Lambda(공통 형식) + 실시간 consumer(정의서 기준, 팀원) | <span class="pill ok">운영</span> |
 | 수치 확인 | 로그마다 일별 전체·정상·오류·미정의 건수, 최근 로그 조회, 오류 로그 내려받기 | <span class="pill ok">운영</span> |
 | 규모 | 등록 로그 수, 입수량 기록 없음 | <span class="pill warn">기록 없음</span> |
-| 현재 | 다른 조직으로 이관, 이후 Databricks로 옮기며 운영 종료 | <span class="pill warn">종료</span> |
+| 현재 | 다른 조직으로 이관, 이후 Databricks로 옮기며 운영 종료 | <span class="pill warn">운영 종료</span> |
 
 </div>
 
