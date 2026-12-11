@@ -10,9 +10,9 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 - **원천**: 원본 DB(처음 AWS DocumentDB, 이후 MongoDB Atlas)의 CDC 이벤트
 - **다룬 것**: "Iceberg도 이제 row lock으로 처리된다"는 당시 가정이 맞았는지, 대용량 데이터를 빠르게 적재하려면 어떤 구조가 맞는지
 - **결과**: 커넥터를 고치는 대신 buffer sink 커넥터 + Spark 배치 구조로 전환했습니다. 전환한 구조는 [buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)에서 다룹니다.
-- **현재**: 적재 시스템은 조직 결정에 따라 일몰했고, 이 글은 일몰 후에 쓴 회고입니다.
+- **현재**: 적재 시스템은 조직 결정에 따라 운영을 종료했고, 이 글은 운영 종료 후에 쓴 회고입니다.
 
-작성 2026-10-08 · 보강 2026-10-22 · 기간 2023-08 ~ 2024-12 · 역할: 커넥터 설계·개발, buffer + Spark 배치 구조로 전환, 적재 시스템 일몰 · Iceberg 1.2.1 → 1.4.3 · Glue Catalog
+작성 2026-10-08 · 보강 2026-10-22 · 기간 2023-08 ~ 2024-12 · 역할: 커넥터 설계·개발, buffer + Spark 배치 구조로 전환, 적재 시스템 운영 종료 · Iceberg 1.2.1 → 1.4.3 · Glue Catalog
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
@@ -101,7 +101,7 @@ CDC 이벤트를 Kafka에서 Iceberg로 적재하려고 제가 설계·개발한
 - <span class="pill warn">개선</span> `RuntimeException`을 던지면 task가 FAILED로 멈췄습니다. `errors.retry.timeout`은 converter와 SMT에만 적용되고 `put()`에는 적용되지 않습니다.
 - <span class="pill warn">개선</span> `iceberg-spark-runtime`을 통째로 포함해 jar가 무거웠습니다. Iceberg 1.4.3도 오래된 버전입니다.
 
-상태: 이 항목들은 커넥터에서 고치지 않았습니다. 적재를 buffer + Spark 배치 구조로 옮겼고, 이후 적재 시스템 전체를 일몰했습니다. 그중 orphan 파일 문제는 전환 후 buffer sink 커넥터가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
+상태: 이 항목들은 커넥터에서 고치지 않았습니다. 적재를 buffer + Spark 배치 구조로 옮겼고, 이후 적재 시스템 전체의 운영을 종료했습니다. 그중 orphan 파일 문제는 전환 후 buffer sink 커넥터가 업로드 실패 시 multipart upload를 abort하는 방식으로 다뤘습니다.
 
 ## 2. table lock과 row lock의 실체 {#lock}
 
@@ -596,7 +596,7 @@ equality delete 파일(content=2) 수가 data 파일 수에 가깝거나 더 많
 | 2024-04-23 | Tabular에 MongoDB Debezium SMT가 처음 추가됨 |
 | 2024-04 ~ 06 | 자체 buffer sink 커넥터 + Spark 배치로 전환. 이때 공식 커넥터는 조사하지 않음 |
 | 2024-11 | Apache Iceberg 1.7.0에 Kafka Connect Sink 포함. **upsert는 빠짐** |
-| 2024-12-26 | 조직 결정에 따라 적재 시스템 전체 일몰. 분석 요구 사항이 준비되지 않아 적재가 아직 필요 없다는 판단 |
+| 2024-12-26 | 조직 결정에 따라 적재 시스템 전체 운영 종료. 분석 요구 사항이 준비되지 않아 적재가 아직 필요 없다는 판단 |
 | 2026-08 | 기증 전에 있던 upsert 기능을 Apache 버전에 되살리자는 이슈([#17542](https://github.com/apache/iceberg/issues/17542))가 올라옴. 이 글을 고친 시점에 아직 열려 있음 |
 
 </div>
@@ -814,7 +814,7 @@ log 테이블은 공식 Iceberg Kafka Connect Sink 또는 Flink로 append합니�
 
 > **측정 방법**
 >
-> 7장의 `files`, `snapshots` 메타데이터 쿼리로 delete 파일 비율, 평균 파일 크기, 시간당 커밋 수를 비교할 수 있습니다. 적재 시스템을 일몰해 전환 전후 실측값은 지금 확인할 수 없습니다. 위 표에서 "실측값 없음"인 칸은 같은 구조를 다시 운영할 때 이 쿼리로 먼저 채울 항목입니다.
+> 7장의 `files`, `snapshots` 메타데이터 쿼리로 delete 파일 비율, 평균 파일 크기, 시간당 커밋 수를 비교할 수 있습니다. 적재 시스템 운영을 종료해 전환 전후 실측값은 지금 확인할 수 없습니다. 위 표에서 "실측값 없음"인 칸은 같은 구조를 다시 운영할 때 이 쿼리로 먼저 채울 항목입니다.
 {: .callout .info}
 
 * * *
