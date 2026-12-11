@@ -38,13 +38,13 @@ author: caimask
 <div class="flow-row"><span class="node">MongoDB</span><span class="arr">→</span><span class="node mine">Debezium source<small>필드 제외 코드 패치</small></span><span class="arr">→</span><span class="node">CDC 토픽</span><span class="arr">→</span><div class="flow-col"><div class="flow-row"><span class="node mine">이벤트 분배<small>운영 종료</small></span><span class="arr">→</span><span class="node">콘텐츠·보강 토픽</span><span class="arr">→</span><span class="node mine">트리거 2종<small>gRPC 호출, 실패 → DLQ, 운영 종료</small></span></div><span class="node mine">데이터 레이크 적재<small>Iceberg sink → buffer + Spark 배치</small></span><span class="node">외부 공개 발행<small>팀원 개발</small></span><span class="node mine">수집 지연 측정<small>10분 구간 집계 → CloudWatch Logs</small></span></div></div>
 </div>
 
-<p class="flow-legend"><span class="key mine">본인</span> <span class="key">팀원·원천</span> 커넥터는 모두 본인이 구성한 EKS 위 Kafka Connect 클러스터에서 돌았습니다.</p>
+<p class="flow-legend"><span class="key mine">본인</span> <span class="key">팀원·원천</span> 커넥터는 모두 사내 공용 EKS에 본인이 구성한 Kafka Connect 클러스터에서 실행됐습니다.</p>
 
 <div class="table-wrap" markdown="1">
 
 | 구성 요소 | 하는 일 | 시기 |
 | --- | --- | --- |
-| Kafka Connect 클러스터 | EKS에 Helm chart로 구성. 플러그인은 pod 시작 때 설치 | 2023-08 ~ |
+| Kafka Connect 클러스터 | 사내 공용 EKS에 Helm chart로 구성. 플러그인은 pod 시작 때 설치 | 2023-08 ~ |
 | CDC source | Debezium MongoDB 커넥터로 변경을 발행. 큰 필드를 빼려고 커넥터 코드를 고침 | 2023-08 ~ |
 | 커넥터 배포 CI | 커넥터별 설정 JSON을 REST API로 배포. 배포 때 스키마 선등록 | 2023-08 ~ |
 | 데이터 레이크 적재 | Iceberg sink 커넥터 → buffer sink 커넥터 + Spark 배치로 전환 ([별도 사례](/portfolio/cdc-iceberg-ingestion)) | 2023-08 ~ 2024-12 |
