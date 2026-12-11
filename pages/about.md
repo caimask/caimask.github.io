@@ -27,6 +27,7 @@ tags: [About, Archive]
 | 데이터 엔지니어링 | 워크플로 | Airflow(AWS MWAA) · Glue job | [MWAA 도입을 통한 데이터 입수 파이프라인 관리](/portfolio/mwaa-ingestion-pipeline) |
 | 데이터 엔지니어링 | AI 연동 파이프라인 | GCP Workflows · Cloud Run · Cloud Vision · Vertex AI(Gemini) · BigQuery | [상품 이미지에서 검색 키워드 추출](/portfolio/product-image-keywords) |
 | 분석 기반·데이터 활용 | 분석용 기준 데이터 | Python · Databricks(Jobs, Lakeview) · holidays · BIS 환율 | [글로벌 이벤트 영향도 분석: 휴일·환율 데이터부터](/portfolio/global-event-impact) |
+| 분석 기반·데이터 활용 | 분석 환경 | JupyterHub · Kubernetes(EKS) · EFS · ArgoCD | [EKS 위 JupyterHub 분석 환경 구성](/portfolio/jupyterhub-on-eks) |
 | 공통 | 인프라 | Kubernetes(EKS) · Helm · Terraform · Jenkins · CloudWatch · Grafana · Datadog | 위 사례 전반 |
 | 공통 | 언어 | Java · Python | |
 
@@ -39,7 +40,7 @@ tags: [About, Archive]
 - **[CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)**: 커밋 경합을 짚어 적재 구조를 전환
 - **[상품 이미지에서 검색 키워드 추출](/portfolio/product-image-keywords)**: OCR·생성형 AI 파이프라인의 AI 연동 영역 설계·구현
 
-그 밖에 [로그 정의서 기반 서비스 로그 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline), [글로벌 이벤트 영향도 분석](/portfolio/global-event-impact)(진행 중)이 있습니다.
+그 밖에 [로그 정의서 기반 서비스 로그 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline), [글로벌 이벤트 영향도 분석](/portfolio/global-event-impact)(진행 중), [EKS 위 JupyterHub 분석 환경](/portfolio/jupyterhub-on-eks)(일몰)이 있습니다.
 
 > **[→ 포트폴리오에서 사례별 한 일과 판단, 회고 보기](/portfolio/)**
 {: .callout .info}
@@ -59,7 +60,7 @@ tags: [About, Archive]
 | 2025-01 ~ 2025-03 | Software Engineer | Databricks에서 상품 정보 수집과 룰 기반 태그 추출, Databricks Job으로 ETL 파이프라인 구성 |
 | 2024-05 ~ 2024-09 | Software Engineer | GCP 생성형 AI 모델의 일괄 예측 파이프라인, AWS 원천 데이터로 모델 입력을 준비하는 환경, AWS–GCP 간 데이터 전송의 보안 검토와 운영 설계 |
 | 2023-08 ~ 현재 | Software Engineer | 데이터 저장소의 변경을 이벤트로 만들고 처리하는 환경 구성, Kafka Connect 환경 구성·운영, 커스텀 커넥터 개발. [이벤트 기반 데이터 파이프라인](/portfolio/event-driven-pipeline), [CDC → Iceberg 적재](/portfolio/cdc-iceberg-ingestion) |
-| 2020-08 ~ 2024-09 | Data Engineer | 클라이언트 로그 정의·관리 도구(입수 클라이언트 검증, 오류 감지·필터링), 정형·비정형 데이터 입수 시스템 개발·운영(적재, 스키마 관리), Redash·JupyterHub 분석 도구 제공, 장애 알람과 로그 관리. [로그 정의서 기반 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline) |
+| 2020-08 ~ 2024-09 | Data Engineer | 클라이언트 로그 정의·관리 도구(입수 클라이언트 검증, 오류 감지·필터링), 정형·비정형 데이터 입수 시스템 개발·운영(적재, 스키마 관리), Redash·JupyterHub 분석 도구 제공, 장애 알람과 로그 관리. [로그 정의서 기반 입수](/portfolio/log-definition-ingestion), [MWAA 입수 파이프라인](/portfolio/mwaa-ingestion-pipeline), [JupyterHub on EKS](/portfolio/jupyterhub-on-eks) |
 
 </div>
 
@@ -77,7 +78,3 @@ tags: [About, Archive]
 | 2005-03 ~ 2014-08 | 모바일 솔루션 기업 · 책임연구원 | WIPI 플랫폼 탑재 단말의 Porting Layer 구축·테스트, Android 응용 프로그램과 IPTV 셋톱박스 시스템 개발 |
 
 </div>
-
-## 링크 {#links}
-
-- GitHub: [github.com/caimask](https://github.com/caimask)
