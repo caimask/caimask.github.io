@@ -7,11 +7,11 @@ author: caimask
 
 토스증권이 공개한 「Iceberg 적용기 #1: CDC 환경은 왜 제대로 동작하지 않을까?」의 문제와 해결책을 제가 만든 두 구현과 비교한 회고입니다.
 
-- **비교 대상**: Iceberg Kafka Connect sink 커넥터, 그 커넥터를 대신한 buffer + Spark 배치 구조
+- **비교 대상**: 제가 만든 Iceberg sink 커넥터, 그 커넥터를 대신한 buffer sink 커넥터 + Spark 배치 구조
 - **다룬 것**: 제 커넥터에 토스 방식을 적용했다면 어디를 바꿨을지
 - **전제**: 적재 시스템 운영을 종료한 뒤 토스 글을 읽고 쓴 글입니다. 그래서 4~6장의 구현 경로는 "커넥터를 유지했다면"을 가정한 설계 검토이고, 적용하지 않았습니다.
 
-작성 2026-10-20 · 역할: 커넥터 설계·개발, buffer + 배치 구조로 전환, 적재 시스템 운영 종료 · 원문 2025-09-10 · 토스증권 Realtime Data Team · 연관: 커밋 경합 리뷰 · buffer sink 커넥터 + Spark 배치 적재 리뷰
+작성 2026-10-20 · 역할: 커넥터 설계·개발, buffer + 배치 구조로 전환, 적재 시스템 운영 종료 · 원문 2025-09-10 · 토스증권 Realtime Data Team · 연관: Iceberg 커밋 경합 리뷰 · buffer sink 커넥터 + Spark 배치 적재 리뷰
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [CDC 이벤트를 Iceberg에 적재하는 파이프라인](/portfolio/cdc-iceberg-ingestion)
@@ -21,10 +21,10 @@ author: caimask
 
 ## 요약 {#tldr}
 
-1. **토스와 저는 Iceberg CDC 적재에서 서로 다른 문제를 겪었습니다.** 토스는 처음부터 coordinator 하나가 커밋하는 커넥터(Databricks/Tabular Iceberg Sink)를 써서 커밋 경합은 없었습니다. 대신 **같은 커밋 안에서 equality delete가 제대로 동작하지 않아 중복 행이 생기는 정합성 문제**를 세 가지 경로로 겪었습니다. 제가 만든 커넥터는 각 task가 `put()`마다 커밋하도록 설계해 이 중복 문제는 피했지만, 그 대가로 커밋 경합을 겪었습니다. 이 경합은 buffer + Spark 배치 구조로 바꿔 해소했습니다.
-2. **토스의 세 가지 문제는 제 커넥터 구조에서는 생길 조건이 없었습니다.** 일부러 막은 것이 아니라, 커밋을 `put()`마다 한 구조의 부수 효과입니다. 하지만 앞 문서에서 개선안으로 정리한 "커밋 묶기"를 적용하면, 그중 스키마 변경 문제(이슈 3)가 그대로 생긴다는 점을 이 비교로 확인했습니다. coordinator까지 도입하면 이슈 1, 2도 해당됩니다.
-3. **토스 방식을 구현하는 가장 짧은 길**은 제 커넥터에 ① 커밋을 일정 간격으로 묶고 ② `insertedRowMap`을 writer 밖의 레지스트리로 옮기는 것이라고 판단했습니다. 두 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 써서, 고칠 지점도 거의 같습니다.
-4. **토스 글은 Apache 공식 커넥터가 upsert를 지원하지 않는다고 밝혔습니다(2025년 9월 기준).** 앞 문서 8장에서 정리한 Apache 버전의 upsert 공백과 같은 내용입니다. 그래서 토스도 Databricks(Tabular) 버전을 썼습니다.
+1. **토스와 저는 Iceberg CDC 적재에서 서로 다른 문제를 겪었습니다.** 토스는 처음부터 coordinator 하나가 커밋하는 커넥터(Databricks/Tabular Iceberg Sink)를 써서 커밋 경합은 없었습니다. 대신 **같은 커밋 안에서 삭제 표시 파일(equality delete)이 제대로 동작하지 않아 중복 행이 생기는 정합성 문제**를 세 가지 경로로 겪었습니다. 제가 만든 커넥터는 각 task가 `put()`마다 커밋하도록 설계해 이 중복 문제는 피했지만, 그 대가로 커밋 경합을 겪었습니다. 이 경합은 buffer + Spark 배치 구조로 바꿔 해소했습니다.
+2. **토스의 세 가지 문제는 제 커넥터 구조에서는 생길 조건이 없었습니다.** 일부러 막은 것이 아니라, 커밋을 `put()`마다 한 구조의 부수 효과입니다. 하지만 [Iceberg 커밋 경합 리뷰](/2026/10/08/iceberg-commit-conflict-review.html)에서 개선안으로 정리한 "커밋 묶기"를 적용하면, 스키마가 바뀔 때 같은 커밋 안에서 중복 행이 생기는 문제가 그대로 생긴다는 점을 이 비교로 확인했습니다. 커밋을 한 곳(coordinator)으로 모으면 나머지 두 문제(Kafka 키와 테이블 id 불일치, 커밋 타임아웃)도 해당됩니다.
+3. **토스 방식을 구현하는 가장 짧은 길**은 제 커넥터에 ① 커밋을 일정 간격으로 묶고 ② 같은 커밋에서 이미 쓴 행의 위치를 기억하는 맵(`insertedRowMap`)을 writer가 바뀌어도 사라지지 않게 writer 밖으로 옮기는 것이라고 판단했습니다. 토스가 쓴 커넥터와 제 커넥터 모두 writer 핵심부로 Iceberg 라이브러리의 `BaseEqualityDeltaWriter`를 써서, 고칠 지점도 거의 같습니다.
+4. **토스 글은 Apache 공식 커넥터가 upsert를 지원하지 않는다고 밝혔습니다(토스 글 공개 시점 기준).** 앞 문서 8장에서 정리한 Apache 버전의 upsert 공백과 같은 내용입니다. 그래서 토스도 Databricks(Tabular) 버전을 썼습니다.
 {: .items}
 
 </div>
@@ -59,7 +59,7 @@ Kafka (Debezium CDC)
 
 ### 핵심 규칙
 
-Iceberg 스펙의 sequence number 규칙 때문에 생기는 제약입니다.
+Iceberg는 커밋마다 번호(sequence number)를 매기고, 같은 커밋에서 쓴 파일은 같은 번호를 받습니다. 이 번호로 delete가 어느 data 파일에 적용되는지 정하는 규칙 때문에 생기는 제약입니다.
 
 <div class="table-wrap" markdown="1">
 
@@ -79,7 +79,7 @@ Iceberg 스펙의 sequence number 규칙 때문에 생기는 제약입니다.
 | 이슈 | 원인 | 해결 |
 | --- | --- | --- |
 | 1. Kafka 키 ≠ 테이블 id | 같은 id가 다른 파티션, 다른 Worker로 가서 각자의 맵에 없음 → 같은 커밋에서 equality delete끼리 서로를 지우지 못함 | Kafka 메시지 키를 Iceberg 테이블의 id로 설정 |
-| 2. 커밋 타임아웃 | 늦게 도착한 파일이 다음 커밋에 섞임. Worker는 `CommitStart`에서 writer를 새로 만들며 맵을 비움 → 섞인 커밋 안에서 equality delete가 이전 행을 못 지움 | Coordinator에 **preCommit 단계**를 추가. 새 커밋을 시작하기 전에 남은 파일을 먼저 따로 커밋 |
+| 2. 커밋 타임아웃 | 늦게 도착한 파일이 다음 커밋에 섞임. Worker는 `CommitStart`에서 writer를 새로 만들며 맵을 비움 → 섞인 커밋 안에서 equality delete가 이전 행을 못 지움 | Coordinator에 새 커밋을 시작하기 전에 남은 파일을 먼저 따로 커밋하는 단계를 추가(토스는 **preCommit**이라 부름. Kafka Connect의 `preCommit()`과는 다름) |
 | 3. 스키마 변경 | 스키마가 바뀌면 파일을 닫고 writer를 새로 만듦 → 새 writer의 맵이 비어 있음 | `insertedRowMap`을 writer 밖 **Registry**로 옮기고, 커밋할 때만 비움 |
 
 </div>
@@ -99,9 +99,9 @@ Iceberg 스펙의 sequence number 규칙 때문에 생기는 제약입니다.
 | 커밋 주체 | <span class="pill ok">테이블당 1</span> Coordinator | <span class="pill bad">task마다</span> 최대 8개 | <span class="pill ok">1</span> 배치 job |
 | 커밋 주기 | 설정한 간격 (분 단위, 글에 수치 없음) | <span class="pill bad">몇 초</span> `put()`마다 | 10분 |
 | writer 핵심부 | `BaseEqualityDeltaWriter` 계열 | `BaseEqualityDeltaWriter` (delta writer) | Spark `MERGE` (CoW) |
-| 삭제 방식 | equality + position delete (MOR) | equality + position delete (MOR) | 파일 재작성 (CoW) |
+| 삭제 방식 | equality + position delete (merge-on-read) | equality + position delete (merge-on-read) | 파일 재작성 (CoW) |
 | 같은 커밋 내 중복 위험 | <span class="pill warn">있었음</span> 세 가지 경우, 수정 완료 | <span class="pill ok">없음</span> 커밋이 `put()` 단위라 writer와 맵의 수명이 같음 | <span class="pill ok">없음</span> |
-| 커밋 경합 | <span class="pill ok">없음</span> | <span class="pill bad">심함</span> | <span class="pill ok">없음</span> (중복 실행 시 예외) |
+| 커밋 경합 | <span class="pill ok">없음</span> | <span class="pill bad">심함</span> | <span class="pill ok">없음</span> (배치가 겹쳐 실행되면 다시 생길 수 있음) |
 | 반영 지연 | near-real-time | 커밋 주기 몇 초 (실제 지연 기록 없음) | 최대 15~25분 |
 | 스키마 변경 | writer 교체 + Registry | 레코드마다 확인 후 별도 커밋 | `ALTER TABLE` + mergeSchema |
 | Exactly-once | Coordinator + control topic | at-least-once + upsert 멱등성 | at-least-once + 파티션 덮어쓰기 |
@@ -129,7 +129,7 @@ CDC source 커넥터 (Debezium) · 이벤트 변환기
 
 > **주의: 같은 mirror 테이블을 두 토픽에서 씀**
 >
-> major mirror 테이블은 cdc 토픽(cdc upsert 커넥터)과 snapshot 토픽(snapshot upsert 커넥터) 양쪽에서 씁니다. 기존 구성에서는 커넥터마다 따로 커밋해서 같은 커밋 안의 중복은 생기지 않았습니다. 하지만 두 커넥터 사이의 순서는 보장되지 않아, 늦게 반영된 snapshot 값이 더 최신의 CDC 변경을 덮을 수 있는 정합성 위험이 있었습니다. 게다가 coordinator 방식에서 두 토픽을 한 커넥터로 합치면, 같은 id가 다른 Worker를 거쳐 같은 커밋에 들어가 **이슈 1과 똑같은 중복**이 생깁니다. 토픽이 달라도 같은 테이블에 쓰면 이슈 1에 해당합니다.
+> 주요 mirror 테이블(major 4종)은 CDC 커넥터(cdc 토픽)와 초기 적재용 snapshot 커넥터(snapshot 토픽)가 함께 씁니다. 기존 구성에서는 커넥터마다 따로 커밋해서 같은 커밋 안의 중복은 생기지 않았습니다. 하지만 두 커넥터 사이의 순서는 보장되지 않아, 늦게 반영된 snapshot 값이 더 최신의 CDC 변경을 덮을 수 있는 정합성 위험이 있었습니다. 게다가 coordinator 방식에서 두 토픽을 한 커넥터로 합치면, 같은 id가 다른 Worker를 거쳐 같은 커밋에 들어가 **이슈 1과 똑같은 중복**이 생깁니다. 토픽이 달라도 같은 테이블에 쓰면 이슈 1에 해당합니다.
 {: .callout .warn}
 
 </div>
@@ -144,7 +144,7 @@ CDC source 커넥터 (Debezium) · 이벤트 변환기
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">1단계부터 해당</span> <span class="id">이슈 3</span> 스키마 변경 시 writer 교체
+### <span class="pill warn">커밋 묶기부터 해당</span> <span class="id">이슈 3</span> 스키마 변경 시 writer 교체
 
 적재 유틸 · data writer · delta writer
 {: .where}
@@ -301,9 +301,9 @@ private boolean internalPosDelete(StructLike key) {
 ### 함께 정리할 것
 
 - **major mirror 테이블의 이중 writer** snapshot 커넥터와 cdc upsert 커넥터를 시간으로 분리하거나, snapshot은 별도 테이블로 적재한 뒤 Spark `MERGE`로 반영할 계획입니다.
-- **`__source_ts_ms_ord` 인코딩 (배치 적재 리뷰 SP3)** 같은 계산이 이 커넥터의 이벤트 변환기에도 있습니다.
+- **순서 값(`__source_ts_ms_ord`) 인코딩** 같은 초 안의 순번이 1000을 넘으면 값이 겹치는 계산([buffer sink 커넥터 + Spark 배치 적재 리뷰](/2026/10/15/buffer-writer-batch-review.html)의 SP3)이 이 커넥터의 이벤트 변환기에도 있습니다.
 - **실패 시 writer abort** 커밋 전에 예외가 나면 열린 writer와 교체된 writer의 파일을 모두 `abort()`해서 고아 파일을 남기지 않도록 합니다.
-- **컴팩션** 커밋을 묶어도 equality delete는 계속 생깁니다. 「커밋 경합 리뷰」 7장의 증분 컴팩션을 함께 운영해야 합니다. 토스 글 댓글에서도 컴팩션 비용이 미해결 질문으로 남아 있습니다.
+- **컴팩션** 커밋을 묶어도 equality delete는 계속 생깁니다. 「Iceberg 커밋 경합 리뷰」 7장의 증분 컴팩션을 함께 운영해야 합니다. 토스 글 댓글에서도 컴팩션 비용이 미해결 질문으로 남아 있습니다.
 {: .items}
 
 ## 6. 코드 변경 사항 (2단계: coordinator) {#coord}
@@ -314,7 +314,7 @@ private boolean internalPosDelete(StructLike key) {
 
 | 요소 | 내용 |
 | --- | --- |
-| control topic | coordinator와 worker가 주고받는 이벤트용 토픽: `StartCommit`, `DataWritten`(파일 목록), `DataComplete`(offset), `CommitComplete` |
+| control topic | coordinator와 worker가 주고받는 이벤트용 토픽: `StartCommit`(1장 토스 구성의 CommitStart), `DataWritten`(파일 목록), `DataComplete`(offset), `CommitComplete` |
 | coordinator 선출 | 특정 파티션(예: 첫 토픽의 0번 파티션)을 할당받은 task가 coordinator 역할을 겸함. 리밸런싱 때 넘겨받음 |
 | worker 변경 | 1단계의 `preCommit()` 커밋 대신, `StartCommit`을 받으면 writer를 닫고 `WriteResult`를 control topic으로 보냄. 레지스트리는 이 시점에 비움 |
 | coordinator 커밋 | 모든 worker의 응답을 모아 테이블당 `RowDelta` 1회. 스냅샷 summary에 커밋한 offset을 기록해서, 재시작할 때 중복 커밋을 막음 |

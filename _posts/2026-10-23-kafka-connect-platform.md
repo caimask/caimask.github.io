@@ -24,7 +24,7 @@ author: caimask
 
 1. **이미지와 플러그인을 나눴습니다.** 이미지에는 공통 런타임 수정만 넣고, 커넥터 플러그인은 pod가 뜰 때 init container가 설치합니다. 직접 만든 커넥터를 새로 배포할 때 이미지를 다시 빌드하지 않습니다.
 2. **커넥터 배포는 설정 파일 + CI로 했습니다.** 커넥터마다 환경별 설정 JSON을 두고, CI가 Connect REST API로 배포·일시정지·재시작·삭제를 수행합니다.
-3. **설정으로 풀리지 않는 문제 세 가지를 오픈소스 코드 수정으로 풀었습니다.** Schema Registry 일시 실패로 task가 내려가는 문제(Avro Converter), `@`가 들어간 필드를 필터에 쓸 수 없는 문제와 제외한 필드가 변경 목록에서도 사라지는 문제(Debezium MongoDB)입니다.
+3. **설정으로 풀리지 않는 문제 세 가지를 오픈소스 코드 수정으로 풀었습니다.** 스키마 저장소(Schema Registry) 일시 실패로 task가 내려가는 문제(Avro Converter), `@`가 들어간 필드를 필터에 쓸 수 없는 문제와 제외한 필드가 변경 목록에서도 사라지는 문제(Debezium MongoDB)입니다.
 4. **패치는 같은 버전 tag에서 최소로 고치고, 고친 위치와 빌드 절차를 이미지 저장소에 남겼습니다.** 대가는 공식 jar와 버전 번호로 구분되지 않는다는 점과, 버전을 올릴 때 패치를 다시 옮겨야 한다는 점입니다.
 {: .items}
 
@@ -57,9 +57,9 @@ Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisru
 
 [pod 시작]
   init container (같은 이미지)
-    ├─ Confluent Hub 플러그인 설치 (S3 sink, MongoDB, Debezium, Protobuf converter)
+    ├─ Confluent Hub 플러그인 설치 (S3 sink, Debezium MongoDB, Protobuf converter)
     └─ 사내 Maven 저장소에서 직접 만든 커넥터 jar 내려받기
-         └─ 공유 emptyDir 볼륨에 설치
+         └─ emptyDir 볼륨 2개에 설치 (Confluent Hub 플러그인용, 사내 jar용)
   worker container
     └─ plugin.path = 기본 경로 + 위 두 볼륨
 ```
@@ -89,7 +89,7 @@ Kafka Connect를 distributed 모드로 띄우는 Deployment와 Service, PodDisru
 | 동작 | REST API | 쓰는 때 |
 | --- | --- | --- |
 | deploy | `PUT /connectors/{name}/config` | 설정 반영. 없으면 생성, 있으면 갱신 |
-| pause / resume | `PUT /connectors/{name}/pause`, `/resume` | 다운스트림 점검 중 소비를 멈출 때 |
+| pause / resume | `PUT /connectors/{name}/pause`, `/resume` | 후속 시스템 점검 중 소비를 멈출 때 |
 | restartAll / restartFailed | `POST /connectors/{name}/restart` | 전체 task 또는 실패한 task만 재시작 |
 | remove | `DELETE /connectors/{name}` | 커넥터 제거 |
 
@@ -111,7 +111,7 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 **발견** Schema Registry에 접근하지 못해 커넥터 task가 `FAILED`로 내려가는 일이 반복됐습니다. 서버가 죽은 것이 아니라 공용 Schema Registry의 동시 접근 한도 때문에 생기는 일시적인 실패라 다시 시도하면 성공했지만, task가 내려가서 사람이 재시작해야 했습니다.
 
-**원인** Kafka Connect 런타임은 converter·transform 단계의 예외를 `RetryWithToleranceOperator`로 감싸 실행합니다. 이때 예외가 `RetriableException`이면 `errors.retry.timeout` 동안 백오프하며 다시 시도하고, 그 밖의 예외는 바로 tolerance 처리(기본값이면 task 실패)로 넘어갑니다. 그런데 Avro Converter는 직렬화 실패(`SerializationException`)를 모두 `DataException`으로 감싸 던지고 있어서, 일시적인 네트워크 실패도 재시도 없이 바로 task 실패로 이어졌습니다.
+**원인** Kafka Connect 런타임은 converter·transform 단계의 예외를 `RetryWithToleranceOperator`로 감싸 실행합니다. 이때 예외가 `RetriableException`이면 `errors.retry.timeout` 동안 백오프하며 다시 시도하고, 그 밖의 예외는 바로 오류 허용 설정(`errors.tolerance`)에 따른 처리로 넘어갑니다(기본값이면 task 실패). 그런데 Avro Converter는 직렬화 실패(`SerializationException`)를 모두 `DataException`으로 감싸 던지고 있어서, 일시적인 네트워크 실패도 재시도 없이 바로 task 실패로 이어졌습니다.
 
 **수정** 사용 중인 버전과 같은 tag(`v7.2.6`)의 Schema Registry 저장소를 받아, `AvroConverter`의 `fromConnectData()`·`toConnectData()`에서 던지는 예외를 `RetriableException`으로 바꿨습니다. 같은 버전 번호로 빌드한 jar를 공식 jar 자리에 덮어쓰고, 커넥터에는 `errors.retry.timeout`을 10초로 지정했습니다.
 
@@ -146,14 +146,14 @@ log4j.appender.stdout.layout=net.logstash.log4j.JSONEventLayoutV1
 
 ## 5. 패치 2: Debezium MongoDB 필드 필터 {#debezium-filter}
 
-**배경** MongoDB CDC 이벤트에는 문서 전체가 실려서, 큰 본문 필드가 있는 컬렉션은 메시지가 매우 커졌습니다. 다운스트림 처리에는 그 필드의 값이 아니라 **어떤 필드가 바뀌었는지**만 필요했습니다. Debezium의 `field.exclude.list`로 이 필드를 빼려고 했는데 두 가지 문제가 있었습니다.
+**배경** MongoDB CDC 이벤트에는 문서 전체가 실려서, 큰 본문 필드가 있는 컬렉션은 메시지가 매우 커졌습니다. 후속 시스템에는 그 필드의 값이 아니라 **어떤 필드가 바뀌었는지**만 필요했습니다. Debezium MongoDB 이벤트는 수정된 필드 이름을 `updatedFields` 목록에 담습니다. Debezium의 `field.exclude.list`로 이 필드를 빼려고 했는데 두 가지 문제가 있었습니다.
 
 <div class="table-wrap" markdown="1">
 
 | 문제 | 원인 | 수정 |
 | --- | --- | --- |
 | `@`로 시작하는 필드를 설정하면 커넥터가 설정 검증에서 실패 | MongoDB는 필드명에 `@`를 허용하지만, 설정값을 검사하는 정규식이 `\w`와 `-`만 허용 | 필드명 자리의 문자 집합에 `@`를 추가 |
-| 제외한 필드는 바뀌어도 `updatedFields`에서 함께 빠짐 | 필터가 문서 본문과 변경 필드 목록에 같은 제거 규칙을 적용 | 새 옵션을 켜면 제외 필드도 변경 목록에 남기고, 값은 빈 문자열로 바꿈 |
+| 제외한 필드는 바뀌어도 변경 필드 목록(`updatedFields`)에서 함께 빠짐 | 필터가 문서 본문과 변경 필드 목록에 같은 제거 규칙을 적용 | 새 옵션을 켜면 제외 필드도 변경 목록에 남기고, 값은 빈 문자열로 바꿈 |
 
 </div>
 
@@ -173,7 +173,7 @@ updatedFields 처리 (custom.empty.updated.fields = true 일 때)
 
 빌드한 jar는 Confluent Hub에서 받은 같은 버전의 zip에 넣어 다시 압축했습니다. 공개 패키지와 형식이 같으므로 설치 방법을 바꿀 필요가 없습니다.
 
-결과적으로 문서 본문에서는 큰 필드가 빠지고, 그 필드가 바뀌었다는 사실은 `updatedFields`에 이름과 빈 값으로 남습니다. 다운스트림은 기존 방식대로 변경 여부를 판단할 수 있고, 메시지 크기는 줄었습니다. 옵션으로 만든 것은 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않기 위해서입니다.
+결과적으로 문서 본문에서는 큰 필드가 빠지고, 그 필드가 바뀌었다는 사실은 `updatedFields`에 이름과 빈 값으로 남습니다. 후속 시스템은 기존 방식대로 변경 여부를 판단할 수 있고, 메시지 크기는 줄었습니다. 옵션으로 만든 것은 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않기 위해서입니다.
 
 ## 6. 패치를 관리한 방식과 대가 {#patch-cost}
 
@@ -181,7 +181,7 @@ updatedFields 처리 (custom.empty.updated.fields = true 일 때)
 
 | 선택지 | 고른 것 | 이유 |
 | --- | --- | --- |
-| 오픈소스 수정 vs 우회(재시작 스크립트, 다운스트림에서 필드 제거) | 오픈소스 수정 | 우회는 실패 뒤에 수습하거나 이미 커진 메시지를 다루는 방식이라, 원인 지점에서 고치는 편이 단순 |
+| 오픈소스 수정 vs 우회(재시작 스크립트, 후속 시스템에서 필드 제거) | 오픈소스 수정 | 우회는 실패 뒤에 수습하거나 이미 커진 메시지를 다루는 방식이라, 원인 지점에서 고치는 편이 단순 |
 | 포크해 새 버전으로 관리 vs 같은 버전으로 덮어쓰기 | 같은 tag에서 최소 수정, 같은 버전 번호로 덮어쓰기 | 공식 이미지의 다른 jar와 호환을 유지하고, 차이를 수정 몇 줄로 한정 |
 | 동작 변경을 기본값으로 vs 옵션으로 | 옵션 | 같은 플러그인을 쓰는 다른 커넥터의 동작을 바꾸지 않음 |
 

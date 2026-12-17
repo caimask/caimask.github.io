@@ -8,11 +8,11 @@ author: caimask
 분석가에게 노트북 환경을 제공하는 JupyterHub를 단일 서버에서 AWS EKS로 옮긴 기록입니다. 옮긴 뒤에는 사용자마다 노트북 컨테이너를 따로 실행했습니다.
 
 - **왜 EKS인가**: 단일 서버에서는 모든 사용자가 한 서버의 자원을 나눠 썼습니다. 사용자가 노트북을 켤 때만 자원을 할당하고, 필요한 만큼 노드를 늘렸다 줄이는 동적인 인프라가 필요해 EKS를 도입했습니다.
-- **만든 것**: JupyterHub 설치·운영 스크립트, 사용자 프로필과 노트북 이미지, 노드 그룹과 EKS 플러그인 구성, EFS 기반 개인·공유 저장소, 가이드 노트북 서비스, 이후 ArgoCD 배포용 chart입니다.
-- **현재**: 운영을 종료했습니다. Python 코드와 라이브러리로 복잡한 분석을 하는 환경을 지원하려는 목적이었지만, 조직의 데이터 조회·분석은 대부분 SQL만으로 충분해서 주로 Redash가 쓰였습니다.
+- **만든 것**: JupyterHub 설치·운영 스크립트, 사용자 프로필과 노트북 이미지, 노드 그룹과 클러스터 부가 구성 요소, EFS 기반 개인·공유 저장소, 가이드 노트북 서비스, 이후 ArgoCD 배포용 chart입니다.
+- **현재**: 함께 구성했던 데이터 플랫폼을 이관할 때 운영을 종료했습니다. Python 코드와 라이브러리로 복잡한 분석을 하는 환경을 지원하려는 목적이었지만, 조직의 데이터 조회·분석은 대부분 SQL만으로 충분해서 주로 Redash가 쓰였습니다.
 - **이 글**: 코드와 커밋 이력으로 구성과 바뀐 과정을 정리하고, 다시 읽으며 찾은 문제를 회고로 적었습니다.
 
-작성 2026-12-11 · 기간 2021-02 ~ 2023-01 (단계별 시기는 [9장](#ownership)) · 역할: JupyterHub 구성 전체와 JupyterHub용 EKS 환경 셋업(노드 그룹·플러그인) 담당. 인증의 Keycloak 전환과 2022-07 이후 EKS 클러스터 관리는 다른 팀원 작업 · JupyterHub(Zero to JupyterHub Helm chart 1.0.1) · EKS · EFS · Terraform · Helm · ArgoCD
+작성 2026-12-11 · 기간 2021-02 ~ 2023-01 (단계별 시기는 [9장](#ownership)) · 역할: JupyterHub 구성 전체와 JupyterHub용 EKS 환경 셋업(노드 그룹·클러스터 부가 구성 요소) 담당. 인증의 Keycloak 전환과 2022-07 이후 EKS 클러스터 관리는 다른 팀원 작업 · JupyterHub(Zero to JupyterHub Helm chart 1.0.1) · EKS · EFS · Terraform · Helm · ArgoCD
 {: .meta}
 
 작업 기록입니다. 무엇을 했는지는 한 페이지 요약인 사례에 있습니다: [EKS에 올린 JupyterHub 분석 환경 구성](/portfolio/jupyterhub-on-eks)
@@ -62,7 +62,7 @@ author: caimask
 
 ## 2. EKS로 옮긴 구조 {#architecture}
 
-JupyterHub의 공식 Kubernetes 배포 방식인 Zero to JupyterHub Helm chart를 썼습니다. hub와 proxy는 상시 운영 노드에 두고, 사용자가 노트북을 켜면 KubeSpawner가 그 사용자의 pod를 노트북 노드에서 실행합니다.
+JupyterHub의 공식 Kubernetes 배포 방식인 Zero to JupyterHub Helm chart를 썼습니다. hub와 proxy는 상시 운영 노드에 두고, 사용자가 노트북을 켜면 hub가 그 사용자의 pod를 노트북 노드에서 실행합니다(KubeSpawner).
 
 <div class="table-wrap" markdown="1">
 
@@ -78,9 +78,9 @@ JupyterHub의 공식 Kubernetes 배포 방식인 Zero to JupyterHub Helm chart�
 
 </div>
 
-당시 회사에는 공식적으로 지원하는 EKS 환경이 없어서, JupyterHub를 위한 EKS 클러스터를 직접 셋업하고 노드 그룹, 플러그인, JupyterHub를 구성했습니다. Prometheus 모니터링에 필요한 일부 구성은 사내 인프라 담당 팀이 설치해 주었습니다.
+당시 회사에는 공식적으로 지원하는 EKS 환경이 없어서, JupyterHub를 위한 EKS 클러스터를 직접 셋업하고 노드 그룹, 클러스터 부가 구성 요소, JupyterHub를 구성했습니다. Prometheus 모니터링에 필요한 일부 구성은 사내 인프라 담당 팀이 설치해 주었습니다.
 
-이 클러스터는 나중에 사내 클라우드 시스템팀이 만든 공용 EKS와는 다릅니다. 공용 EKS는 Elastic Beanstalk에서 운영하던 서비스를 Kubernetes로 옮기려고 만든 환경이고, [Kafka Connect 클러스터](/2026/10/23/kafka-connect-platform.html)는 그 공용 EKS에 올렸습니다.
+이 클러스터는 이후 사내에 생긴 공용 EKS와는 별개입니다(공용 EKS는 [Kafka Connect 클러스터](/2026/10/23/kafka-connect-platform.html)를 올린 곳).
 
 ## 3. 노드 그룹과 자동 확장 {#nodes}
 
@@ -97,10 +97,10 @@ JupyterHub의 공식 Kubernetes 배포 방식인 Zero to JupyterHub Helm chart�
 </div>
 
 - **0개부터 늘림** 노트북과 GPU 노드 그룹은 최소 0개입니다. 아무도 노트북을 켜지 않으면 노드가 없고, 사용자가 켜서 pod가 대기하면 cluster autoscaler가 노드를 늘립니다. 사용자 노트북의 시작 대기 시간은 노드가 새로 추가되는 시간까지 기다릴 수 있게 10분(`startTimeout: 600`)으로 두었습니다.
-- **SPOT과 온디맨드** 처음에는 상시 운영 노드도 SPOT으로 두었다가, hub·proxy·플러그인이 실행되는 노드라 온디맨드로 바꿨습니다. 사용자 노트북 노드는 SPOT을 유지했습니다.
-- **GPU 노드** GPU 노드 그룹은 따로 정한 서브넷에 만들도록 분리했고, 개발 환경에서는 GPU 노드 그룹의 가용 영역을 바로잡았습니다.
-- **플러그인** cluster autoscaler, external-dns, ingress controller(ALB), EBS CSI driver와 gp3 기본 storage class를 설치 스크립트로 구성했습니다. 모니터링용 metrics server와 Prometheus는 인프라 담당 팀이 설치해 주었습니다.
-- **autoscaler OOM** 운영 중 cluster autoscaler가 메모리 부족으로 종료되는 일이 있어, 메모리를 300Mi에서 600Mi로 늘리고 버전을 1.20에서 1.22로 올렸습니다.
+- **SPOT과 온디맨드** 처음에는 상시 운영 노드도 SPOT으로 두었다가, hub·proxy·부가 구성 요소가 실행되는 노드라 온디맨드로 바꿨습니다. 사용자 노트북 노드는 SPOT을 유지했습니다.
+- **GPU 노드** GPU 노드 그룹은 따로 정한 서브넷에 만들도록 분리했고, GPU 인스턴스를 지원하는 가용 영역이 정해져 있어, 개발 환경 GPU 노드 그룹의 서브넷을 네 개 가용 영역에서 운영 환경과 같은 두 개로 줄였습니다.
+- **부가 구성 요소** cluster autoscaler, external-dns, ingress controller(ALB), EBS CSI driver와 gp3 기본 storage class를 설치 스크립트로 구성했습니다. 모니터링용 metrics server와 Prometheus는 인프라 담당 팀이 설치해 주었습니다.
+- **autoscaler 메모리 부족** 운영 중 cluster autoscaler가 메모리 부족으로 종료되는 일이 있어, 메모리를 300Mi에서 600Mi로 늘리고 버전을 1.20에서 1.22로 올렸습니다.
 
 ## 4. 사용자 프로필과 노트북 이미지 {#profiles}
 
@@ -117,7 +117,7 @@ JupyterHub의 공식 Kubernetes 배포 방식인 Zero to JupyterHub Helm chart�
 </div>
 
 - **이미지 빌드** 처음에는 로컬 빌드 스크립트로 이미지를 만들어 ECR에 올렸고, 이후 사내 공용 Docker 레지스트리와 Jenkins CI로 옮겨 개발·상용 이미지를 따로 빌드했습니다. GPU용으로 CUDA 기반 이미지도 따로 만들었습니다.
-- **자동 종료(culling)** 30분마다 확인해 4시간 동안 쓰지 않은 노트북 pod를 종료합니다. 노트북 pod가 종료되면 cluster autoscaler가 빈 노드를 줄일 수 있습니다.
+- **자동 종료** 30분마다 확인해 4시간 동안 쓰지 않은 노트북 pod를 종료합니다. 노트북 pod가 종료되면 cluster autoscaler가 빈 노드를 줄일 수 있습니다.
 - **기본 화면** 노트북을 열면 JupyterLab(`/lab`)으로 들어가게 했습니다.
 
 ## 5. 저장소: EBS에서 EFS로 {#storage}
@@ -161,7 +161,7 @@ EKS로 옮긴 뒤에는 사내 LDAP으로 인증하고, 로그인 직후 실행�
 
 1. **분리** JupyterHub 설치 스크립트와 노트북 이미지 빌드 파일을 새 저장소로 옮기고, Terraform 출력값에 의존하던 부분을 고정값으로 바꿨습니다. 이미지 빌드는 사내 공용 CI로 옮겼습니다.
 2. **ingress** proxy 앞에 ALB ingress를 직접 두고, HTTP 요청의 HTTPS 리디렉트, 접근 로그, 상태 확인에서 정상으로 볼 응답 코드(200~399)를 설정했습니다.
-3. **ArgoCD chart** Zero to JupyterHub chart 1.0.1을 저장소에 넣고 개발·상용 values 파일을 나눴습니다. nbviewer도 chart로 만들었고, EFS PV·PVC는 별도 앱(infra)으로 분리했습니다.
+3. **ArgoCD chart** Zero to JupyterHub chart 1.0.1을 저장소에 넣고 개발·상용 values 파일을 나눴습니다. nbviewer도 chart로 만들었고, EFS PV·PVC는 별도 ArgoCD 애플리케이션(infra)으로 분리했습니다.
 4. **환경 구분** 개발 환경은 `develop` 브랜치, 상용 환경은 `master` 브랜치를 기준으로 배포하고, 자동 동기화는 끄고 수동으로 배포했습니다.
 {: .items}
 
@@ -173,12 +173,12 @@ EKS로 옮긴 뒤에는 사내 LDAP으로 인증하고, 로그인 직후 실행�
 | --- | --- | --- |
 | 2021-02 | 단일 서버 JupyterHub (EC2, ALB, LDAP → Cognito 인증) | 본인 |
 | 2021-03 | EKS용 JupyterHub 설치 스크립트, 노트북 이미지, EKS 클러스터·노드 그룹 Terraform 초안 | 본인 |
-| 2021-06 | external-dns 연계, EFS 공유 영역, nbviewer, 인스턴스 메타데이터 접근, culling 오류 수정, 허용 사용자 확인 | 본인 |
+| 2021-06 | external-dns 연계, EFS 공유 영역, nbviewer, 인스턴스 메타데이터 접근, 미사용 노트북 자동 종료 오류 수정, 허용 사용자 확인 | 본인 |
 | 2021-07 ~ 08 | 노드 그룹 Terraform과 라벨, SPOT, ingress controller, gp3, 프로필 분리, Athena 설정, 개인 홈 EFS 전환, GPU 이미지 | 본인 |
 | 2021-10 ~ 11 | 이미지 정리, 상시 운영 노드 온디맨드 전환, GPU 노드 그룹 분리 | 본인 |
 | 2022-03 | Keycloak OIDC 인증 전환 | 다른 팀원 |
-| 2022-06 | cluster autoscaler OOM 수정 | 본인 |
-| 2022-07 ~ | 클러스터에 ArgoCD, VPA, 알림 추가. 이후 클러스터 관리 코드를 별도 저장소로 옮기고 버전 업그레이드 등을 담당 | 다른 팀원 |
+| 2022-06 | cluster autoscaler 메모리 부족 종료 수정 | 본인 |
+| 2022-07 ~ | 클러스터에 ArgoCD, pod 자원 자동 조정(VPA), 알림 추가. 이후 클러스터 관리 코드를 별도 저장소로 옮기고 버전 업그레이드 등을 담당 | 다른 팀원 |
 | 2022-09 | CI 기반 노트북 이미지 빌드, 개발·상용 이미지 분리 | 본인 |
 | 2022-10 ~ 2023-01 | JupyterHub 저장소 분리, ALB ingress, ArgoCD 배포 chart, nbviewer chart, EFS PVC 앱 | 본인 |
 
@@ -192,7 +192,7 @@ EKS 클러스터는 중간에 다른 팀원에게 넘어갔습니다. 담당이 
 
 <div class="finding" markdown="1">
 
-### <span class="pill bad">높음</span> <span class="id">R1</span> 허용 사용자 확인 SQL을 문자열로 조립했습니다 {#r1}
+### <span class="pill bad">높음</span> 허용 사용자 확인 SQL을 문자열로 조립했습니다 {#r1}
 
 로그인 뒤 훅에서 사용자 이름을 f-string으로 SQL에 그대로 넣었습니다. 이름은 LDAP 인증을 통과한 값이었지만, 파라미터 바인딩을 썼어야 했습니다. 이 확인 로직은 Keycloak 전환 때 빠졌습니다.
 
@@ -200,7 +200,7 @@ EKS 클러스터는 중간에 다른 팀원에게 넘어갔습니다. 담당이 
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">중간</span> <span class="id">R2</span> 노트북 pod가 노드의 IAM 권한을 그대로 썼습니다 {#r2}
+### <span class="pill warn">중간</span> 노트북 pod가 노드의 IAM 권한을 그대로 썼습니다 {#r2}
 
 인스턴스 메타데이터 접근을 열어 두었기 때문에, 모든 사용자 노트북이 노드 IAM 역할의 권한을 똑같이 가졌습니다. 사용자나 프로필별로 권한을 나눌 수 없는 구조였습니다. 서비스 계정별 IAM 역할(IRSA)로 나눴어야 했습니다.
 
@@ -208,7 +208,7 @@ EKS 클러스터는 중간에 다른 팀원에게 넘어갔습니다. 담당이 
 
 <div class="finding" markdown="1">
 
-### <span class="pill warn">중간</span> <span class="id">R3</span> root로 시작해 홈 전체의 소유자를 매번 바꿨습니다 {#r3}
+### <span class="pill warn">중간</span> root로 시작해 홈 전체의 소유자를 매번 바꿨습니다 {#r3}
 
 EFS 홈의 소유자를 맞추려고 노트북을 root로 시작하고 `CHOWN_HOME_OPTS: -R`로 홈 전체를 재귀적으로 바꿨습니다. 처음 한 번이면 되는 작업을 노트북을 켤 때마다 했고, 파일이 많을수록 시작이 늦어지는 구조였습니다. EFS access point로 소유자를 고정하는 편이 나았습니다.
 
@@ -216,7 +216,7 @@ EFS 홈의 소유자를 맞추려고 노트북을 root로 시작하고 `CHOWN_HO
 
 <div class="finding" markdown="1">
 
-### <span class="pill info">낮음</span> <span class="id">R4</span> 시작할 때마다 패키지를 설치하고, 실패를 숨겼습니다 {#r4}
+### <span class="pill info">낮음</span> 시작할 때마다 패키지를 설치하고, 실패를 숨겼습니다 {#r4}
 
 `postStart`에서 노트북을 켤 때마다 `pip install awscli`를 하고 공용 라이브러리를 받았습니다. 다운로드 실패는 `|| true`로 넘겨, 라이브러리가 빠진 채 노트북이 떠도 사용자는 알 수 없었습니다. awscli는 이미지에 넣었어야 했습니다.
 
@@ -224,7 +224,7 @@ EFS 홈의 소유자를 맞추려고 노트북을 root로 시작하고 `CHOWN_HO
 
 <div class="finding" markdown="1">
 
-### <span class="pill info">낮음</span> <span class="id">R5</span> 설정 파일에 토큰이 평문으로 들어 있었습니다 {#r5}
+### <span class="pill info">낮음</span> 설정 파일에 토큰이 평문으로 들어 있었습니다 {#r5}
 
 nbviewer 서비스의 API 토큰 같은 값이 values 파일에 평문으로 커밋되어 있었습니다. Kubernetes Secret이나 Secrets Manager로 분리했어야 했습니다.
 
@@ -239,6 +239,6 @@ nbviewer 서비스의 API 토큰 같은 값이 values 파일에 평문으로 커
 
 ## 11. 사용과 운영 종료 {#sunset}
 
-JupyterHub는 Python 코드와 라이브러리로 복잡한 데이터 분석을 하는 환경을 지원하려고 만들었습니다. 하지만 조직의 데이터 조회·분석은 대부분 SQL만으로 충분했고, 그래서 SQL 기반 도구인 Redash가 주로 쓰였습니다. JupyterHub는 지금 운영을 종료한 상태입니다.
+JupyterHub는 Python 코드와 라이브러리로 복잡한 데이터 분석을 하는 환경을 지원하려고 만들었습니다. 하지만 조직의 데이터 조회·분석은 대부분 SQL만으로 충분했고, 그래서 SQL 기반 도구인 Redash가 주로 쓰였습니다. JupyterHub는 함께 구성했던 데이터 플랫폼을 이관하는 시점에 운영을 종료했습니다.
 
-실제 사용자 수와 노드·비용 절감 효과는 코드로 확인되지 않아 적지 않았습니다.
+실제 사용자 수와 노드·비용 절감 효과는 코드와 커밋 이력에 남아 있지 않아 적지 않았습니다.
